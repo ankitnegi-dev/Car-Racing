@@ -1,0 +1,1 @@
+{ "name": "car-racing-tools", "private": true, "description": "Browser test/measurement harness (not shipped with the game)", "devDependencies": { "playwright-core": "^1.50.0" } }

@@ -1,0 +1,568 @@
+{
+  "target": "baseline",
+  "recordedAt": "2026-12-28T22:39:07.070Z",
+  "browserVersion": "156.0.8078.4",
+  "url": "http://127.0.0.1:52432/__baseline/index.html",
+  "gpu": "ANGLE (Intel, Intel(R) UHD Graphics (0x000046A3) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "deterministic": {
+    "accel": {
+      "speedAt": {
+        "1": 30,
+        "2": 55,
+        "3": 55,
+        "4": 55,
+        "0.5": 15,
+        "1.5": 45
+      },
+      "maxSpeed": 55,
+      "tTo95": 1.75,
+      "tTo99": 1.816667,
+      "tToMax": 1.833333
+    },
+    "brakeFromTop": {
+      "speedAt": {
+        "1": 5,
+        "2": -12,
+        "0.25": 42.5,
+        "0.5": 30,
+        "1.1": 0,
+        "1.25": -2.7,
+        "1.5": -7.2,
+        "2.5": -12
+      },
+      "tToZero": 1.1,
+      "tToReverseMax": 1.766667,
+      "minSpeed": -12
+    },
+    "coastFromTop": {
+      "speedAt": {
+        "1": 25.033791,
+        "2": 10.214126,
+        "4": 0,
+        "6": 0,
+        "8": 0,
+        "10": 0,
+        "12": 0,
+        "15": 0,
+        "20": 0,
+        "0.5": 37.406345
+      },
+      "tToStop": 3.616667
+    },
+    "reverseFromStandstill": {
+      "speedAt": {
+        "1": -12,
+        "2": -12,
+        "0.25": -4.5,
+        "0.5": -9,
+        "0.6667": -12,
+        "0.75": -12
+      },
+      "minSpeed": -12,
+      "tToReverseMax": 0.666667
+    },
+    "steerEase": {
+      "fullLockFrame": 14,
+      "fullLockTime": 0.233333,
+      "zeroFrame": 9,
+      "zeroTime": 0.15,
+      "inSteerAtFrame": {
+        "1": 0.075,
+        "5": 0.375,
+        "10": 0.75,
+        "13": 0.975,
+        "14": 1,
+        "15": 1
+      },
+      "outSteerAtFrame": {
+        "1": 0.883333,
+        "4": 0.533333,
+        "8": 0.066667,
+        "9": 0,
+        "10": 0
+      },
+      "yawRateFullLock": 1.38666
+    },
+    "turnRates": [
+      {
+        "speed": 0,
+        "dir": "left",
+        "rateRadPerSec": 0,
+        "radius": null
+      },
+      {
+        "speed": 0,
+        "dir": "right",
+        "rateRadPerSec": 0,
+        "radius": null
+      },
+      {
+        "speed": 2,
+        "dir": "left",
+        "rateRadPerSec": 0.11723,
+        "radius": 16.436
+      },
+      {
+        "speed": 2,
+        "dir": "right",
+        "rateRadPerSec": -0.11723,
+        "radius": 16.436
+      },
+      {
+        "speed": 5,
+        "dir": "left",
+        "rateRadPerSec": 0.29029,
+        "radius": 16.851
+      },
+      {
+        "speed": 5,
+        "dir": "right",
+        "rateRadPerSec": -0.29029,
+        "radius": 16.851
+      },
+      {
+        "speed": 10,
+        "dir": "left",
+        "rateRadPerSec": 0.55897,
+        "radius": 17.592
+      },
+      {
+        "speed": 10,
+        "dir": "right",
+        "rateRadPerSec": -0.55897,
+        "radius": 17.592
+      },
+      {
+        "speed": 20,
+        "dir": "left",
+        "rateRadPerSec": 1.02223,
+        "radius": 19.288
+      },
+      {
+        "speed": 20,
+        "dir": "right",
+        "rateRadPerSec": -1.02223,
+        "radius": 19.288
+      },
+      {
+        "speed": 30,
+        "dir": "left",
+        "rateRadPerSec": 1.38667,
+        "radius": 21.346
+      },
+      {
+        "speed": 30,
+        "dir": "right",
+        "rateRadPerSec": -1.38667,
+        "radius": 21.346
+      },
+      {
+        "speed": 40,
+        "dir": "left",
+        "rateRadPerSec": 1.6523,
+        "radius": 23.896
+      },
+      {
+        "speed": 40,
+        "dir": "right",
+        "rateRadPerSec": -1.6523,
+        "radius": 23.896
+      },
+      {
+        "speed": 50,
+        "dir": "left",
+        "rateRadPerSec": 1.81912,
+        "radius": 27.138
+      },
+      {
+        "speed": 50,
+        "dir": "right",
+        "rateRadPerSec": -1.81912,
+        "radius": 27.138
+      },
+      {
+        "speed": 55,
+        "dir": "left",
+        "rateRadPerSec": 1.86548,
+        "radius": 29.112
+      },
+      {
+        "speed": 55,
+        "dir": "right",
+        "rateRadPerSec": -1.86548,
+        "radius": 29.112
+      },
+      {
+        "speed": -3,
+        "dir": "left",
+        "rateRadPerSec": -0.1759,
+        "radius": 16.572
+      },
+      {
+        "speed": -3,
+        "dir": "right",
+        "rateRadPerSec": 0.1759,
+        "radius": 16.572
+      },
+      {
+        "speed": -6,
+        "dir": "left",
+        "rateRadPerSec": -0.346,
+        "radius": 16.994
+      },
+      {
+        "speed": -6,
+        "dir": "right",
+        "rateRadPerSec": 0.346,
+        "radius": 16.994
+      },
+      {
+        "speed": -12,
+        "dir": "left",
+        "rateRadPerSec": -0.65953,
+        "radius": 17.907
+      },
+      {
+        "speed": -12,
+        "dir": "right",
+        "rateRadPerSec": 0.65953,
+        "radius": 17.907
+      }
+    ],
+    "lateralClamp": {
+      "startDist": 20,
+      "startSpeed": 10,
+      "endDist": 15,
+      "endSpeed": 9.505556
+    },
+    "offTrackCap": {
+      "speedAt": {
+        "1": 25,
+        "2": 22,
+        "0.25": 47.5,
+        "0.5": 40,
+        "0.75": 32.5,
+        "1.1": 22,
+        "1.5": 22
+      },
+      "tToCap": 1.1,
+      "finalSpeed": 22
+    },
+    "nearest": {
+      "startIndex": 0,
+      "startDist": 0,
+      "cyclic_0_last": 1,
+      "cyclic_0_1": 1,
+      "cyclic_5_395": 10
+    },
+    "meta": {
+      "halfW": 7,
+      "TRACK_SAMPLES": 400,
+      "NUM_CHECKPOINTS": 8,
+      "CP_WINDOW": 14,
+      "checkpointIndices": [
+        0,
+        50,
+        100,
+        150,
+        200,
+        250,
+        300,
+        350
+      ],
+      "trackLength": 557.18,
+      "bounds": {
+        "minX": -89.5,
+        "maxX": 89.5,
+        "minZ": -73.11,
+        "maxZ": 73.11
+      }
+    }
+  },
+  "deterministicLogs": {
+    "consoleErrors": [],
+    "consoleWarnings": [],
+    "pageErrors": [],
+    "failedRequests": []
+  },
+  "logic": {
+    "initial": {
+      "state": "menu",
+      "currentLap": 1,
+      "nextCheckpoint": 1,
+      "raceTimeZero": true,
+      "lastLapTimeIsNull": true,
+      "bestLapIsNull": true,
+      "dom": {
+        "menuVisible": true,
+        "countdownVisible": false,
+        "finishedVisible": false,
+        "hudVisible": false,
+        "hudMsgVisible": false,
+        "countdownNumber": "3",
+        "hudLap": "Lap 1 / 3",
+        "hudTime": "Time 0:00.000",
+        "hudBest": "Best --:--.---",
+        "hudSpeed": "0",
+        "hudMsg": "",
+        "finalTotal": "Total Time --:--.---",
+        "finalBest": "Best Lap --:--.---"
+      }
+    },
+    "afterEnter": {
+      "state": "countdown",
+      "currentLap": 1,
+      "nextCheckpoint": 1,
+      "raceTimeZero": true,
+      "dom": {
+        "menuVisible": false,
+        "countdownVisible": true,
+        "finishedVisible": false,
+        "hudVisible": true,
+        "hudMsgVisible": false,
+        "countdownNumber": "3",
+        "hudLap": "Lap 1 / 3",
+        "hudTime": "Time 0:00.000",
+        "hudBest": "Best --:--.---",
+        "hudSpeed": "0"
+      }
+    },
+    "countdownHeldThrottle": {
+      "state": "countdown",
+      "speed": 0,
+      "steer": 0,
+      "x": 0,
+      "z": -70,
+      "countdownVisible": true,
+      "menuVisible": false,
+      "hudVisible": true,
+      "countdownNumber": "3",
+      "hudLap": "Lap 1 / 3",
+      "hudSpeed": "0"
+    },
+    "afterGoWithHeldThrottle": {
+      "state": "racing",
+      "speedPositive": true,
+      "hudSpeedMatches": true,
+      "hudLap": "Lap 1 / 3",
+      "hudBest": "Best --:--.---",
+      "hudMsgVisible": false
+    },
+    "countdownTimeline": {
+      "transitions": [
+        {
+          "state": "countdown",
+          "text": "3"
+        },
+        {
+          "state": "countdown",
+          "text": "2"
+        },
+        {
+          "state": "countdown",
+          "text": "1"
+        },
+        {
+          "state": "racing",
+          "text": "GO!"
+        }
+      ],
+      "goDelayMsInfo": 2952
+    },
+    "offTrackHud": {
+      "state": "racing",
+      "offTrackFlag": true,
+      "msgVisible": true,
+      "msgText": "OFF TRACK — SLOW DOWN",
+      "hudSpeed": "0"
+    },
+    "backOnTrack": {
+      "offTrackFlag": false,
+      "msgVisible": false
+    },
+    "checkpointIndices": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      250,
+      300,
+      350
+    ],
+    "skipToCp2": {
+      "state": "racing",
+      "currentLap": 1,
+      "nextCheckpoint": 1,
+      "nearestIndex": 100
+    },
+    "finishWithoutCheckpoints": {
+      "state": "racing",
+      "currentLap": 1,
+      "nextCheckpoint": 1
+    },
+    "lap1": {
+      "nextAfterEachCheckpoint": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "afterFinish": {
+        "state": "racing",
+        "currentLap": 2,
+        "nextCheckpoint": 1,
+        "lastLapGt0": true,
+        "bestEqualsLast": true,
+        "hudLap": "Lap 2 / 3",
+        "hudBestMatches": true,
+        "hudTimeMatches": true
+      }
+    },
+    "lap2": {
+      "nextAfterEachCheckpoint": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "afterFinish": {
+        "state": "racing",
+        "currentLap": 3,
+        "nextCheckpoint": 1,
+        "lastLapGt0": true,
+        "bestEqualsMin": true
+      }
+    },
+    "lap3Finished": {
+      "nextAfterEachCheckpoint": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "state": "finished",
+      "currentLap": 3,
+      "nextCheckpoint": 1,
+      "finishedVisible": true,
+      "menuVisible": false,
+      "countdownVisible": false,
+      "hudVisible": true,
+      "hudLap": "Lap 3 / 3",
+      "finalTotalFormatOk": true,
+      "finalBestFormatOk": true,
+      "finalTotalMatchesRaceTime": true,
+      "finalBestMatches": true,
+      "bestEqualsMin": true,
+      "raceTimeInfo": 1.403
+    },
+    "finished": {
+      "raceTimeFrozen": true,
+      "throttleSpeed": 0
+    },
+    "restart": {
+      "state": "countdown",
+      "currentLap": 1,
+      "nextCheckpoint": 1,
+      "raceTime": 0,
+      "lapStart": 0,
+      "lastLapTimeIsNull": true,
+      "bestLapIsNull": true,
+      "carSpeed": 0,
+      "carAtStartDist": 0,
+      "dom": {
+        "menuVisible": false,
+        "countdownVisible": true,
+        "finishedVisible": false,
+        "hudVisible": true,
+        "hudMsgVisible": false,
+        "countdownNumber": "3",
+        "hudLap": "Lap 1 / 3",
+        "hudTime": "Time 0:00.000",
+        "hudBest": "Best --:--.---",
+        "hudSpeed": "0"
+      }
+    },
+    "clickToStart": {
+      "state": "countdown",
+      "countdownVisible": true,
+      "menuVisible": false,
+      "hudVisible": true
+    },
+    "logs": {
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    "clickLogs": {
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  },
+  "live": {
+    "countdownSnap": {
+      "menuVisible": false,
+      "countdownVisible": true,
+      "finishedVisible": false,
+      "hudVisible": true,
+      "hudLap": "Lap 1 / 3",
+      "hudTime": "Time 0:00.000",
+      "hudBest": "Best --:--.---",
+      "hudSpeed": "0"
+    },
+    "liveSteering": {
+      "leftYawDelta": 0.6295,
+      "rightYawDelta": -0.6001,
+      "wasdYawDelta": 0.4543,
+      "wasdSpeedGain": 9.836
+    },
+    "steeringMethod": "yaw read after releasing keys, so values include a short input-release tail; treated as approximate",
+    "liveFlow": {
+      "rafFrames": 575,
+      "countdownDurationMs": 2959,
+      "countdownTextSeq": [
+        "3",
+        "2",
+        "1"
+      ],
+      "countdownFrozenMaxSpeed": 0,
+      "goText": "GO!",
+      "goOverlayFrames": 42,
+      "goOverlayDurationMs": 666,
+      "runFrames": 233,
+      "runDurationMs": 3790,
+      "speedAt": {
+        "250": 8.262,
+        "500": 15.603,
+        "1000": 30.594,
+        "1500": 45.78,
+        "1900": 55,
+        "2500": 37.996,
+        "3000": 18.075
+      },
+      "maxSpeed": 55,
+      "timeTo95Ms": 1737,
+      "timeToMaxMs": 1819,
+      "finalSpeed": 10.491,
+      "hudMismatchFrames": 0
+    },
+    "logs": {
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  }
+}
