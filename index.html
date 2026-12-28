@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Car Racing — Time Trial</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e14;
+      font-family: "Segoe UI", Verdana, Arial, sans-serif;
+      user-select: none;
+    }
+
+    #game-container,
+    #game-container canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ---------- HUD ---------- */
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .hud-chip {
+      background: rgba(10, 14, 20, 0.65);
+      color: #f2f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 17px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .hud-speed {
+      color: #ffd75e;
+      font-weight: 700;
+      font-size: 20px;
+    }
+
+    .hud-speed .unit {
+      font-size: 12px;
+      font-weight: 400;
+      margin-left: 6px;
+      color: #cfd6df;
+    }
+
+    #hud-msg {
+      position: absolute;
+      top: 70px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: #ff9d5c;
+      font-size: 18px;
+      font-weight: 600;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* ---------- Overlays (menu / countdown / finished) ---------- */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden,
+    .hidden {
+      display: none !important;
+    }
+
+    #menu, #finished {
+      background: rgba(5, 8, 13, 0.55);
+    }
+
+    .panel {
+      text-align: center;
+      background: rgba(12, 17, 26, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 42px 64px;
+      box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+      max-width: 90vw;
+    }
+
+    .panel h1 {
+      color: #ffd75e;
+      font-size: 46px;
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+    }
+
+    .panel .subtitle {
+      color: #dbe2ec;
+      font-size: 20px;
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel .prompt {
+      color: #ffffff;
+      font-size: 24px;
+      font-weight: 700;
+      margin: 22px 0 14px;
+    }
+
+    .panel .controls {
+      color: #9aa5b4;
+      font-size: 14px;
+    }
+
+    #load-error {
+      color: #ff8a8a;
+      font-size: 14px;
+      margin-top: 16px;
+      max-width: 420px;
+    }
+
+    .blink {
+      animation: blink 1.1s steps(2, start) infinite;
+    }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+
+    #countdown {
+      background: transparent;
+      pointer-events: none;
+    }
+
+    #countdown-number {
+      color: #ffffff;
+      font-size: 130px;
+      font-weight: 800;
+      text-shadow: 0 6px 30px rgba(0, 0, 0, 0.8);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- HUD (visible while countdown / racing / finished) -->
+  <div id="hud" class="hidden">
+    <div class="hud-chip" id="hud-lap">Lap 1 / 3</div>
+    <div class="hud-chip" id="hud-time">Time 0:00.000</div>
+    <div class="hud-chip" id="hud-best">Best --:--.---</div>
+    <div class="hud-chip hud-speed"><span id="hud-speed">0</span><span class="unit">km/h</span></div>
+  </div>
+  <div id="hud-msg" class="hidden"></div>
+
+  <!-- Menu state -->
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>3D CAR RACING</h1>
+      <p class="subtitle">Time Trial &mdash; 3 Laps</p>
+      <p class="prompt blink">Press Enter to Start</p>
+      <p class="controls">
+        Steer: &#8592; &#8594; or A / D &nbsp;&bull;&nbsp;
+        Throttle: &#8593; or W &nbsp;&bull;&nbsp;
+        Brake / Reverse: &#8595; or S
+      </p>
+      <p id="load-error" class="hidden"></p>
+    </div>
+  </div>
+
+  <!-- Countdown state -->
+  <div id="countdown" class="overlay hidden">
+    <div id="countdown-number">3</div>
+  </div>
+
+  <!-- Finished state -->
+  <div id="finished" class="overlay hidden">
+    <div class="panel">
+      <h1>RACE FINISHED</h1>
+      <p class="subtitle" id="final-total">Total Time --:--.---</p>
+      <p class="subtitle" id="final-best">Best Lap --:--.---</p>
+      <p class="prompt blink">Press Enter to Race Again</p>
+    </div>
+  </div>
+
+  <script>
+    // Boot check (classic script, runs even if modules are blocked).
+    // The game module sets window.__booted = true once it is running.
+    window.__booted = false;
+    function showLoadError(msg) {
+      var el = document.getElementById('load-error');
+      if (el) {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+    }
+    window.addEventListener('error', function (e) {
+      if (!window.__booted && e && e.message) showLoadError('Error: ' + e.message);
+    }, true);
+    setTimeout(function () {
+      if (!window.__booted) {
+        showLoadError(
+          'Game code failed to load. This usually means the Three.js CDN could not be reached — ' +
+          'check your internet connection and reload. If it persists, press F12 and check the console.'
+        );
+      }
+    }, 5000);
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ==========================================================================
+    // 3D Car Racing — single-player time trial.
+    // Build order follows the guide: renderer/scene -> car+input -> arcade
+    // physics -> spline track -> off-track clamp -> chase cam -> checkpoints/HUD
+    // -> game states -> polish (sky, lights, curbs, trees).
+    // NOTE: this script is inline (not src="game.js") so the game also runs
+    // when opened via file:// — Chrome/Edge block *external* module scripts
+    // on file:// pages for CORS reasons, but inline modules + HTTPS CDN
+    // imports work fine.
+    // ==========================================================================
+
+    // ------------------------------- Config ------------------------------------
+    const TOTAL_LAPS = 3;
+    const TRACK_WIDTH = 14;
+    const TRACK_SAMPLES = 400;      // centerline samples for mesh + lookup
+    const NUM_CHECKPOINTS = 8;      // must be passed in order for a valid lap
+    const CP_WINDOW = 14;           // sample-index tolerance for checkpoint hits
+
+    const MAX_SPEED = 55;           // units/sec
+    const MAX_REVERSE = 12;
+    const ACCELERATION = 30;
+    const BRAKE_FORCE = 50;
+    const DRAG = 0.7;               // proportional drag (per second)
+    const ROLLING_RESIST = 3.0;     // constant rolling resistance
+    const TURN_RATE = 3.4;          // rad/sec at full speed before damping
+    const OFFTRACK_MAX_FACTOR = 0.4;
+    const WALL_MARGIN = 8;          // how far past the road edge the car may go
+    const STEER_ATTACK = 4.5;       // ease-in rate for steering input
+    const STEER_RELEASE = 7.0;      // ease-out rate for steering input
+
+    // ============================ 1. Renderer / scene ===========================
+    const container = document.getElementById('game-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 220, 650);
+
+    const camera = new THREE.PerspectiveCamera(
+      70, window.innerWidth / window.innerHeight, 0.1, 2000
+    );
+    camera.position.set(0, 60, 120);
+
+    // ================== 9 (polish). Sky, lights, ground =========================
+    // Gradient sky dome so the world never shows an empty void.
+    {
+      const skyGeo = new THREE.SphereGeometry(900, 32, 15);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          top: { value: new THREE.Color(0x2f7fc4) },
+          bottom: { value: new THREE.Color(0xd8f0fa) },
+        },
+        vertexShader: `
+          varying vec3 vPos;
+          void main() {
+            vPos = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }`,
+        fragmentShader: `
+          uniform vec3 top; uniform vec3 bottom; varying vec3 vPos;
+          void main() {
+            float h = clamp(normalize(vPos).y * 1.6 + 0.25, 0.0, 1.0);
+            gl_FragColor = vec4(mix(bottom, top, h), 1.0);
+          }`,
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+    }
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(90, 130, 50);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -140;
+    sun.shadow.camera.right = 140;
+    sun.shadow.camera.top = 140;
+    sun.shadow.camera.bottom = -140;
+    sun.shadow.camera.far = 400;
+    scene.add(sun);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(1400, 1400),
+      new THREE.MeshStandardMaterial({ color: 0x4d9e4f, roughness: 1 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.05;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // ==================== 4. Spline track + road mesh ===========================
+    const controlPoints = [
+      [0, -70], [55, -70], [85, -35], [85, 35], [55, 70],
+      [0, 70], [-55, 70], [-85, 35], [-85, -35], [-55, -70],
+    ].map(([x, z]) => new THREE.Vector3(x, 0, z));
+
+    const curve = new THREE.CatmullRomCurve3(controlPoints, true, 'catmullrom', 0.6);
+
+    // Evenly spaced centerline samples (+ tangents) used for the road mesh,
+    // closest-point lookup, and checkpoint positions.
+    const centerSamples = [];
+    const tangentSamples = [];
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      const t = i / TRACK_SAMPLES;
+      centerSamples.push(curve.getPointAt(t));
+      tangentSamples.push(curve.getTangentAt(t).setY(0).normalize());
+    }
+
+    function roadsidePoint(i, lateral) {
+      const c = centerSamples[((i % TRACK_SAMPLES) + TRACK_SAMPLES) % TRACK_SAMPLES];
+      const t = tangentSamples[((i % TRACK_SAMPLES) + TRACK_SAMPLES) % TRACK_SAMPLES];
+      // Normal pointing to the left of travel: (-tz, 0, tx)
+      return new THREE.Vector3(c.x - t.z * lateral, 0, c.z + t.x * lateral);
+    }
+
+    function makeCanvasTexture(w, h, draw) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      draw(canvas.getContext('2d'), w, h);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // Asphalt with white edge lines + dashed yellow center line (tiles along v).
+    const ROAD_TILES = 110;
+    const roadTexture = makeCanvasTexture(256, 256, (g, w, h) => {
+      g.fillStyle = '#3b3b40';
+      g.fillRect(0, 0, w, h);
+      // asphalt noise
+      for (let i = 0; i < 900; i++) {
+        const v = 50 + Math.random() * 25;
+        g.fillStyle = `rgb(${v},${v},${v + 4})`;
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      g.fillStyle = '#e8e8e8';
+      g.fillRect(0, 0, 12, h);
+      g.fillRect(w - 12, 0, 12, h);
+      g.fillStyle = '#d8b93a';
+      g.fillRect(w / 2 - 5, 20, 10, 90);
+      g.fillRect(w / 2 - 5, 150, 10, 90);
+    });
+    roadTexture.repeat.set(1, 1);
+
+    function buildRibbon(innerLateral, outerLateral, material, vTiles) {
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      for (let i = 0; i <= TRACK_SAMPLES; i++) {
+        const a = roadsidePoint(i, innerLateral);
+        const b = roadsidePoint(i, outerLateral);
+        positions.push(a.x, 0.02, a.z, b.x, 0.02, b.z);
+        const v = (i / TRACK_SAMPLES) * vTiles;
+        uvs.push(0, v, 1, v);
+        if (i < TRACK_SAMPLES) {
+          const r = i * 2;
+          indices.push(r, r + 1, r + 2, r + 1, r + 3, r + 2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    const halfW = TRACK_WIDTH / 2;
+    scene.add(buildRibbon(-halfW, halfW,
+      new THREE.MeshStandardMaterial({ map: roadTexture, roughness: 0.95 }),
+      ROAD_TILES));
+
+    // Red/white curbs just outside both road edges.
+    const curbTexture = makeCanvasTexture(64, 32, (g, w, h) => {
+      g.fillStyle = '#c22f2f'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w / 2, h);
+    });
+    const curbMat = new THREE.MeshStandardMaterial({ map: curbTexture, roughness: 0.9 });
+    scene.add(buildRibbon(halfW, halfW + 1.4, curbMat, 160));
+    scene.add(buildRibbon(-halfW - 1.4, -halfW, curbMat, 160));
+
+    // Checkered start/finish line across the road at sample 0.
+    {
+      const checker = makeCanvasTexture(128, 32, (g, w, h) => {
+        const cw = w / 8, ch = h / 2;
+        for (let x = 0; x < 8; x++) {
+          for (let y = 0; y < 2; y++) {
+            g.fillStyle = (x + y) % 2 === 0 ? '#111111' : '#f5f5f5';
+            g.fillRect(x * cw, y * ch, cw, ch);
+          }
+        }
+      });
+      const t0 = tangentSamples[0];
+      const yaw0 = Math.atan2(t0.x, t0.z);
+      const lineGeo = new THREE.PlaneGeometry(TRACK_WIDTH, 3);
+      lineGeo.rotateX(-Math.PI / 2); // lay flat: width stays on local X
+      const line = new THREE.Mesh(
+        lineGeo,
+        new THREE.MeshStandardMaterial({ map: checker, roughness: 0.9 })
+      );
+      line.rotation.y = yaw0; // width spans the road (lateral axis)
+      line.position.copy(centerSamples[0]).setY(0.04);
+      scene.add(line);
+
+      // Simple start gantry: two posts + banner.
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x222831 });
+      const bannerMat = new THREE.MeshStandardMaterial({ color: 0xffd75e });
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), postMat);
+        const p = roadsidePoint(0, side * (halfW + 1.2));
+        post.position.set(p.x, 3.5, p.z);
+        post.castShadow = true;
+        scene.add(post);
+      }
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH + 3.2, 1.2, 0.6), bannerMat);
+      banner.position.copy(centerSamples[0]).setY(7.2);
+      banner.rotation.y = yaw0; // span across the road, like the start line
+      banner.castShadow = true;
+      scene.add(banner);
+    }
+
+    // Scattered low-poly trees for depth (kept clear of the road).
+    {
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 1 });
+      let placed = 0, attempts = 0;
+      while (placed < 46 && attempts < 600) {
+        attempts++;
+        const x = (Math.random() * 2 - 1) * 190;
+        const z = (Math.random() * 2 - 1) * 170;
+        if (nearestTrackInfo(x, z).dist < halfW + 8) continue;
+        const s = 0.8 + Math.random() * 0.9;
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 2 * s, 6), trunkMat);
+        trunk.position.y = s;
+        trunk.castShadow = true;
+        const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2 * s, 4.5 * s, 7), leafMat);
+        leaves.position.y = 2 * s + 2 * s;
+        leaves.castShadow = true;
+        tree.add(trunk, leaves);
+        tree.position.set(x, 0, z);
+        scene.add(tree);
+        placed++;
+      }
+    }
+
+    // ==================== 2/6. Placeholder car + input ==========================
+    const carMesh = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd23b3b, roughness: 0.5, metalness: 0.25 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1f26, roughness: 0.7 });
+    {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 4.2), bodyMat);
+      body.position.y = 0.65;
+      body.castShadow = true;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 1.9), darkMat);
+      cabin.position.set(0, 1.2, -0.3);
+      cabin.castShadow = true;
+      carMesh.add(body, cabin);
+    }
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.4, 14);
+    const wheels = [];
+    const frontPivots = [];
+    for (const [x, z, front] of [[-1.15, 1.4, true], [1.15, 1.4, true], [-1.15, -1.4, false], [1.15, -1.4, false]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, 0.42, z);
+      const wheel = new THREE.Mesh(wheelGeo, darkMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.castShadow = true;
+      pivot.add(wheel);
+      carMesh.add(pivot);
+      wheels.push(wheel);
+      if (front) frontPivots.push(pivot);
+    }
+    scene.add(carMesh);
+
+    // Car state lives apart from the mesh; the mesh reflects it every frame.
+    const car = {
+      pos: new THREE.Vector3(),
+      yaw: 0,
+      speed: 0,
+      steer: 0, // eased -1..1
+    };
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+      if (e.repeat) return;
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === 'Enter') onEnterPressed();
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    function readRawInput() {
+      const left = keys['arrowleft'] || keys['a'];
+      const right = keys['arrowright'] || keys['d'];
+      const throttle = keys['arrowup'] || keys['w'];
+      const brake = keys['arrowdown'] || keys['s'];
+      return {
+        // Sign convention: forward is (sin yaw, 0, cos yaw), so facing +Z the
+        // driver's right hand is at -X and a right turn *decreases* yaw.
+        // Hence left => +1, right => -1 (was inverted before).
+        steerTarget: (left ? 1 : 0) + (right ? -1 : 0),
+        throttle: !!throttle,
+        brake: !!brake,
+      };
+    }
+
+    // ============ 3/5. Arcade physics + closest-point + clamping ================
+    function nearestTrackInfo(x, z) {
+      let best = 0;
+      let bestD2 = Infinity;
+      for (let i = 0; i < TRACK_SAMPLES; i++) {
+        const c = centerSamples[i];
+        const dx = x - c.x, dz = z - c.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; best = i; }
+      }
+      return { index: best, dist: Math.sqrt(bestD2), center: centerSamples[best] };
+    }
+
+    function cyclicDist(a, b) {
+      const d = Math.abs(a - b) % TRACK_SAMPLES;
+      return Math.min(d, TRACK_SAMPLES - d);
+    }
+
+    let offTrack = false;
+
+    function updatePhysics(dt) {
+      const input = state === 'racing' ? readRawInput() : { steerTarget: 0, throttle: false, brake: false };
+
+      // Eased steering: approach the target instead of snapping to it.
+      const rate = input.steerTarget !== 0 ? STEER_ATTACK : STEER_RELEASE;
+      const delta = THREE.MathUtils.clamp(input.steerTarget - car.steer, -rate * dt, rate * dt);
+      car.steer += delta;
+
+      const info = nearestTrackInfo(car.pos.x, car.pos.z);
+      offTrack = info.dist > halfW;
+      const effectiveMax = offTrack ? MAX_SPEED * OFFTRACK_MAX_FACTOR : MAX_SPEED;
+
+      if (input.throttle) {
+        car.speed += ACCELERATION * dt;
+      } else if (input.brake) {
+        if (car.speed > 0.5) {
+          car.speed -= BRAKE_FORCE * dt; // braking
+        } else {
+          car.speed -= ACCELERATION * 0.6 * dt; // reverse
+        }
+      } else {
+        // Natural drag + rolling resistance so the car coasts to a stop.
+        car.speed -= DRAG * car.speed * dt;
+        if (Math.abs(car.speed) > 0.001) {
+          car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), ROLLING_RESIST * dt);
+        }
+        if (Math.abs(car.speed) < 0.4) car.speed = 0;
+      }
+
+      // Slamming into the off-road speed cap bleeds speed fast but smoothly.
+      if (car.speed > effectiveMax) {
+        car.speed = Math.max(effectiveMax, car.speed - 60 * dt);
+      }
+      car.speed = THREE.MathUtils.clamp(car.speed, -MAX_REVERSE, MAX_SPEED);
+
+      // Speed-dependent steering: no turning at standstill, damped at top speed.
+      // Negative speed (reverse) naturally inverts the steering feel.
+      const speedRatio = car.speed / MAX_SPEED;
+      const highSpeedDamp = 1 - 0.45 * Math.min(Math.abs(car.speed) / MAX_SPEED, 1);
+      car.yaw += car.steer * TURN_RATE * speedRatio * highSpeedDamp * dt;
+
+      const fwd = new THREE.Vector3(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+      car.pos.addScaledVector(fwd, car.speed * dt);
+
+      // Lateral clamp: keep the car near the track (soft wall scrape).
+      const after = nearestTrackInfo(car.pos.x, car.pos.z);
+      const maxLat = halfW + WALL_MARGIN;
+      if (after.dist > maxLat) {
+        const k = maxLat / after.dist;
+        car.pos.x = after.center.x + (car.pos.x - after.center.x) * k;
+        car.pos.z = after.center.z + (car.pos.z - after.center.z) * k;
+        car.speed *= Math.max(0, 1 - 2.0 * dt);
+      }
+      car.pos.y = 0;
+
+      // Reflect state onto the mesh + animate wheels.
+      carMesh.position.copy(car.pos);
+      carMesh.rotation.y = car.yaw;
+      for (const p of frontPivots) p.rotation.y = car.steer * 0.45;
+      const spin = (car.speed / 0.42) * dt;
+      for (const w of wheels) w.rotation.x += spin;
+
+      return after;
+    }
+
+    // ================= 6. Chase camera (framerate independent) ==================
+    const camTarget = new THREE.Vector3();
+    let camInit = false;
+
+    function updateChaseCamera(dt) {
+      const fwd = new THREE.Vector3(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+      const desired = car.pos.clone().addScaledVector(fwd, -9.5).add(new THREE.Vector3(0, 4.6, 0));
+      const lookAt = car.pos.clone().addScaledVector(fwd, 6).add(new THREE.Vector3(0, 1.6, 0));
+      if (!camInit) {
+        camera.position.copy(desired);
+        camTarget.copy(lookAt);
+        camInit = true;
+        return;
+      }
+      // 1 - exp(-k*dt) keeps smoothing consistent across framerates.
+      const posK = 1 - Math.exp(-5.0 * dt);
+      const lookK = 1 - Math.exp(-7.0 * dt);
+      camera.position.lerp(desired, posK);
+      camTarget.lerp(lookAt, lookK);
+      camera.lookAt(camTarget);
+    }
+
+    let menuAngle = 0;
+    function updateMenuCamera(dt) {
+      menuAngle += dt * 0.15;
+      camera.position.set(Math.cos(menuAngle) * 150, 70, Math.sin(menuAngle) * 150);
+      camera.lookAt(0, 0, 0);
+    }
+
+    // ================= 7. Checkpoints, laps, HUD, game states ===================
+    const checkpointIndices = [];
+    for (let k = 0; k < NUM_CHECKPOINTS; k++) {
+      checkpointIndices.push(Math.round((k / NUM_CHECKPOINTS) * TRACK_SAMPLES) % TRACK_SAMPLES);
+    }
+
+    let state = 'menu'; // menu -> countdown -> racing -> finished
+    let currentLap = 1;
+    let nextCheckpoint = 1;
+    let raceTime = 0;
+    let lapStart = 0;
+    let lastLapTime = null;
+    let bestLap = null;
+    let countdownTimer = 0;
+    let goTimer = 0;
+
+    const el = (id) => document.getElementById(id);
+    const hudEl = el('hud'), menuEl = el('menu'), countdownEl = el('countdown'),
+      finishedEl = el('finished'), countNumEl = el('countdown-number'),
+      hudMsgEl = el('hud-msg');
+
+    function formatTime(t) {
+      if (t === null || t === undefined) return '--:--.---';
+      const m = Math.floor(t / 60);
+      const s = Math.floor(t % 60);
+      const ms = Math.floor((t % 1) * 1000);
+      return `${m}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+    }
+
+    function resetCarToStart() {
+      const t0 = tangentSamples[0];
+      car.pos.copy(centerSamples[0]);
+      car.yaw = Math.atan2(t0.x, t0.z);
+      car.speed = 0;
+      car.steer = 0;
+      carMesh.position.copy(car.pos);
+      carMesh.rotation.y = car.yaw;
+      camInit = false;
+    }
+
+    function resetRace() {
+      currentLap = 1;
+      nextCheckpoint = 1;
+      raceTime = 0;
+      lapStart = 0;
+      lastLapTime = null;
+      bestLap = null;
+      resetCarToStart();
+    }
+
+    function showOnly(visible) {
+      for (const e of [menuEl, countdownEl, finishedEl]) e.classList.add('hidden');
+      if (visible) visible.classList.remove('hidden');
+    }
+
+    function startCountdown() {
+      resetRace();
+      state = 'countdown';
+      countdownTimer = 3.2;
+      goTimer = 0;
+      showOnly(countdownEl);
+      hudEl.classList.remove('hidden');
+    }
+
+    function onEnterPressed() {
+      if (state === 'menu' || state === 'finished') startCountdown();
+    }
+    // Click/tap also starts (the prompt says Enter, this is just a fallback).
+    menuEl.addEventListener('click', onEnterPressed);
+    finishedEl.addEventListener('click', onEnterPressed);
+
+    function completeLap() {
+      lastLapTime = raceTime - lapStart;
+      lapStart = raceTime;
+      if (bestLap === null || lastLapTime < bestLap) bestLap = lastLapTime;
+      nextCheckpoint = 1;
+      if (currentLap >= TOTAL_LAPS) {
+        state = 'finished';
+        el('final-total').textContent = `Total Time ${formatTime(raceTime)}`;
+        el('final-best').textContent = `Best Lap ${formatTime(bestLap)}`;
+        showOnly(finishedEl);
+      } else {
+        currentLap++;
+      }
+    }
+
+    function updateCheckpoints(nearestIdx) {
+      // Advance only through checkpoints in order (blocks finish-line cheating
+      // from corner-cutting or driving backward through the line).
+      if (nextCheckpoint < NUM_CHECKPOINTS &&
+          cyclicDist(nearestIdx, checkpointIndices[nextCheckpoint]) < CP_WINDOW) {
+        nextCheckpoint++;
+      }
+      if (nextCheckpoint === NUM_CHECKPOINTS &&
+          cyclicDist(nearestIdx, checkpointIndices[0]) < CP_WINDOW) {
+        completeLap();
+      }
+    }
+
+    function updateHUD() {
+      el('hud-lap').textContent = `Lap ${Math.min(currentLap, TOTAL_LAPS)} / ${TOTAL_LAPS}`;
+      el('hud-time').textContent = `Time ${formatTime(raceTime - lapStart)}`;
+      el('hud-best').textContent = `Best ${formatTime(bestLap)}`;
+      el('hud-speed').textContent = `${Math.round(Math.abs(car.speed) * 3.6)}`;
+      if (state === 'racing' && offTrack) {
+        hudMsgEl.textContent = 'OFF TRACK — SLOW DOWN';
+        hudMsgEl.classList.remove('hidden');
+      } else {
+        hudMsgEl.classList.add('hidden');
+      }
+    }
+
+    // ============================ Main loop =====================================
+    const clock = new THREE.Clock();
+    resetCarToStart();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      // Clamp delta so physics stays stable after tab-switch hitches.
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (state === 'menu') {
+        updateMenuCamera(dt);
+      } else if (state === 'countdown') {
+        countdownTimer -= dt;
+        const n = Math.ceil(countdownTimer - 0.2);
+        if (countdownTimer > 0.2) {
+          countNumEl.textContent = `${Math.max(n, 1)}`;
+        } else {
+          // GO! — the race starts immediately, but the overlay lingers briefly.
+          // Its hide-timer runs in the racing branch (see below).
+          countNumEl.textContent = 'GO!';
+          state = 'racing';
+          goTimer = dt;
+        }
+        updatePhysics(dt); // settled car, inputs frozen
+        updateChaseCamera(dt);
+        updateHUD();
+      } else if (state === 'racing') {
+        // Finish showing "GO!" shortly after the race starts.
+        if (goTimer > 0) {
+          goTimer += dt;
+          if (goTimer > 0.7) {
+            countdownEl.classList.add('hidden');
+            goTimer = 0;
+          }
+        }
+        raceTime += dt;
+        const info = updatePhysics(dt);
+        updateCheckpoints(info.index);
+        updateChaseCamera(dt);
+        updateHUD();
+      } else if (state === 'finished') {
+        updatePhysics(dt);
+        updateChaseCamera(dt);
+        updateHUD();
+      }
+
+      renderer.render(scene, camera);
+    }
+    window.__booted = true;
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
