@@ -1,17 +1,56 @@
-// Track: spline, sampled centerline, road/curb/start-line meshes, scenery and
-// nearest-sample lookup. Geometry and constants are unchanged from v1 (Phase 0A).
+// Track: spline, sampled centerline, road/curb/start-line meshes, placeholder
+// scenery and nearest-sample lookup.
+//
+// Phase 0B layout — "Dusk Valley Circuit" (all flat, y = 0):
+//   City / pit straight (start-finish)  ->  T1 90° left  ->  Forest Esses
+//   ->  top-right hairpin  ->  Ridge Straight (long top straight)
+//   ->  top-left 90° left  ->  west S-bend (90°/straight/90°)
+//   ->  Bridge straight  ->  bottom-left 90° left  ->  tunnel straight  ->  start.
+// Every non-adjacent part of the loop stays well clear of the rest (measured
+// minimum centre-to-centre separation 49.5 u between the hairpin legs; see
+// docs/track-layout.png for the labelled top-down preview).
 
 import * as THREE from 'three';
 import { TRACK_WIDTH, TRACK_SAMPLES, NUM_CHECKPOINTS } from './config.js';
 
+// Closed-loop control points [x, z] (world units). Travel direction is the
+// order of this list; sample 0 / finish line is at [-140, 235] heading +X.
+export const TRACK_CONTROL_POINTS = [
+  // Start/finish straight (city + pit straight, heading east)
+  [-140, 235], [-60, 235], [20, 235], [100, 235], [170, 235], [225, 235], [262, 235],
+  // T1 — 90° left, tight (R ≈ 25)
+  [275, 235], [287.5, 231.7], [296.7, 222.5], [300, 210],
+  // Forest Esses — flowing right/left/right/left esses heading north
+  [300, 185], [300, 160], [302, 135], [312, 113], [330, 98], [347, 86], [354, 68],
+  [352, 45], [340, 25], [325, 6], [315, -13], [314, -35], [324, -55], [343, -76],
+  [357, -100], [365, -130], [366, -160], [366, -190],
+  // Hairpin — 180° left (R ≈ 22–24)
+  [366, -214], [359, -231], [342, -238], [325, -231], [318, -214], [318, -190],
+  // Exit right-hander onto the Ridge Straight
+  [312, -172], [295, -155], [272, -150],
+  // Ridge Straight — long top straight heading west
+  [230, -150], [160, -150], [80, -150], [0, -150], [-80, -150], [-160, -150],
+  [-225, -150], [-242, -150],
+  // Top-left corner — 90° left (R ≈ 26), then west S-bend (right 90°, short
+  // straight, left 90°; R ≈ 25)
+  [-258, -150], [-276, -143], [-283, -125], [-285, -105], [-285, -93],
+  [-292, -76], [-309, -69], [-321, -69], [-333, -69], [-350, -62], [-357, -45],
+  // Bridge straight heading south
+  [-357, -15], [-357, 30], [-357, 80], [-357, 130], [-357, 180], [-357, 211],
+  // Bottom-left corner — 90° left (R ≈ 27)
+  [-350, 228], [-333, 235],
+  // Tunnel straight before the start/finish line
+  [-300, 235], [-260, 235], [-215, 235], [-170, 235],
+];
+
 export function createTrack(scene) {
   // ------------------------------- Track spline ------------------------------
-  const controlPoints = [
-    [0, -70], [55, -70], [85, -35], [85, 35], [55, 70],
-    [0, 70], [-55, 70], [-85, 35], [-85, -35], [-55, -70],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
-
-  const curve = new THREE.CatmullRomCurve3(controlPoints, true, 'catmullrom', 0.6);
+  const controlPoints = TRACK_CONTROL_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  // Centripetal Catmull-Rom keeps long straights straight and avoids loops on
+  // the tight corners. A fine arc-length table keeps getPointAt() accurate.
+  const curve = new THREE.CatmullRomCurve3(controlPoints, true, 'centripetal');
+  curve.arcLengthDivisions = 5000;
+  const length = curve.getLength();
 
   // Evenly spaced centerline samples (+ tangents) used for the road mesh,
   // closest-point lookup, and checkpoint positions.
@@ -26,7 +65,8 @@ export function createTrack(scene) {
   function roadsidePoint(i, lateral) {
     const c = centerSamples[((i % TRACK_SAMPLES) + TRACK_SAMPLES) % TRACK_SAMPLES];
     const t = tangentSamples[((i % TRACK_SAMPLES) + TRACK_SAMPLES) % TRACK_SAMPLES];
-    // Normal pointing to the left of travel: (-tz, 0, tx)
+    // Perpendicular offset vector (-tz, 0, tx) — symmetric sign, so both
+    // road edges and both curbs use the same helper with ±lateral.
     return new THREE.Vector3(c.x - t.z * lateral, 0, c.z + t.x * lateral);
   }
 
@@ -44,7 +84,8 @@ export function createTrack(scene) {
   }
 
   // Asphalt with white edge lines + dashed yellow center line (tiles along v).
-  const ROAD_TILES = 110;
+  // Tile density matches v1 (~5.06 world units per tile).
+  const ROAD_TILES = 450;
   const roadTexture = makeCanvasTexture(256, 256, (g, w, h) => {
     g.fillStyle = '#3b3b40';
     g.fillRect(0, 0, w, h);
@@ -63,6 +104,8 @@ export function createTrack(scene) {
   });
   roadTexture.repeat.set(1, 1);
 
+  const ROAD_Y = 0.04;
+
   function buildRibbon(innerLateral, outerLateral, material, vTiles) {
     const positions = [];
     const uvs = [];
@@ -70,7 +113,7 @@ export function createTrack(scene) {
     for (let i = 0; i <= TRACK_SAMPLES; i++) {
       const a = roadsidePoint(i, innerLateral);
       const b = roadsidePoint(i, outerLateral);
-      positions.push(a.x, 0.02, a.z, b.x, 0.02, b.z);
+      positions.push(a.x, ROAD_Y, a.z, b.x, ROAD_Y, b.z);
       const v = (i / TRACK_SAMPLES) * vTiles;
       uvs.push(0, v, 1, v);
       if (i < TRACK_SAMPLES) {
@@ -93,14 +136,17 @@ export function createTrack(scene) {
     new THREE.MeshStandardMaterial({ map: roadTexture, roughness: 0.95 }),
     ROAD_TILES));
 
-  // Red/white curbs just outside both road edges.
+  // Red/white curbs just outside both road edges (~3.5 world units per tile,
+  // matching v1's curb rhythm).
+  const CURB_WIDTH = 1.5;
+  const CURB_TILES = 650;
   const curbTexture = makeCanvasTexture(64, 32, (g, w, h) => {
     g.fillStyle = '#c22f2f'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w / 2, h);
   });
   const curbMat = new THREE.MeshStandardMaterial({ map: curbTexture, roughness: 0.9 });
-  scene.add(buildRibbon(halfW, halfW + 1.4, curbMat, 160));
-  scene.add(buildRibbon(-halfW - 1.4, -halfW, curbMat, 160));
+  scene.add(buildRibbon(halfW, halfW + CURB_WIDTH, curbMat, CURB_TILES));
+  scene.add(buildRibbon(-halfW - CURB_WIDTH, -halfW, curbMat, CURB_TILES));
 
   // Checkered start/finish line across the road at sample 0.
   {
@@ -115,14 +161,14 @@ export function createTrack(scene) {
     });
     const t0 = tangentSamples[0];
     const yaw0 = Math.atan2(t0.x, t0.z);
-    const lineGeo = new THREE.PlaneGeometry(TRACK_WIDTH, 3);
+    const lineGeo = new THREE.PlaneGeometry(TRACK_WIDTH, 3.6);
     lineGeo.rotateX(-Math.PI / 2); // lay flat: width stays on local X
     const line = new THREE.Mesh(
       lineGeo,
       new THREE.MeshStandardMaterial({ map: checker, roughness: 0.9 })
     );
     line.rotation.y = yaw0; // width spans the road (lateral axis)
-    line.position.copy(centerSamples[0]).setY(0.04);
+    line.position.copy(centerSamples[0]).setY(ROAD_Y + 0.035);
     scene.add(line);
 
     // Simple start gantry: two posts + banner.
@@ -130,7 +176,7 @@ export function createTrack(scene) {
     const bannerMat = new THREE.MeshStandardMaterial({ color: 0xffd75e });
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), postMat);
-      const p = roadsidePoint(0, side * (halfW + 1.2));
+      const p = roadsidePoint(0, side * (halfW + 1.6));
       post.position.set(p.x, 3.5, p.z);
       post.castShadow = true;
       scene.add(post);
@@ -142,17 +188,18 @@ export function createTrack(scene) {
     scene.add(banner);
   }
 
-  // Scattered low-poly trees for depth (kept clear of the road).
+  // Placeholder low-poly trees (same count/style as v1, scattered over the
+  // larger site; full zone dressing with instancing comes later).
   {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 1 });
     let placed = 0, attempts = 0;
-    while (placed < 46 && attempts < 600) {
+    while (placed < 46 && attempts < 1200) {
       attempts++;
-      const x = (Math.random() * 2 - 1) * 190;
-      const z = (Math.random() * 2 - 1) * 170;
-      if (nearestTrackInfo(x, z).dist < halfW + 8) continue;
-      const s = 0.8 + Math.random() * 0.9;
+      const x = (Math.random() * 2 - 1) * 470;
+      const z = (Math.random() * 2 - 1) * 340;
+      if (nearestTrackInfo(x, z).dist < halfW + 13) continue;
+      const s = 0.9 + Math.random() * 1.1;
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 2 * s, 6), trunkMat);
       trunk.position.y = s;
@@ -202,5 +249,6 @@ export function createTrack(scene) {
     checkpointIndices,
     nearestTrackInfo,
     cyclicDist,
+    length,
   };
 }

@@ -12,6 +12,8 @@ Nothing has been downloaded yet. All current visuals are procedurally generated 
 - Sky gradient dome shader, ground plane, lights — `src/scene.js`
 - Placeholder box car + cylinder wheels — `src/car.js`
 - Spline track geometry, start gantry, low-poly trees — `src/track.js`
+- Favicon (`assets/favicon.svg`) — original SVG speedometer drawn for this project (in-house, not third-party)
+- Top-down layout preview (`docs/track-layout.png`) — rendered from the runtime track spline/sample data for Phase 0B review
 
 CC0 assets (Poly Haven / ambientCG / Kenney) added in later phases will be listed here with source URLs and licence.
 

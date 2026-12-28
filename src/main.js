@@ -15,7 +15,7 @@ import { createInput } from './input.js';
 import './effects.js'; // placeholder for later phases (no-op in Phase 0A)
 
 // ------------------------------- Setup --------------------------------------
-const { renderer, scene, camera } = createScene(document.getElementById('game-container'));
+const { renderer, scene, camera, sun, updateShadow } = createScene(document.getElementById('game-container'));
 const ui = createUI();
 const track = createTrack(scene);
 const car = createCar(scene);
@@ -48,14 +48,20 @@ if (new URLSearchParams(window.location.search).has('debug')) {
       checkpointIndices: track.checkpointIndices,
       cyclicDist: track.cyclicDist,
       nearestTrackInfo: track.nearestTrackInfo,
+      length: track.length,
     },
     getRace: () => ({ ...race }),
     setState: (v) => { race.state = v; },
     step: (dt) => physics.updatePhysics(dt, input.readRawInput()),
+    stepRace: (dt) => stepRacing(dt),
     startCountdown: () => raceCtl.startCountdown(),
     resetRace: () => raceCtl.resetRace(),
     resetCarToStart: () => raceCtl.resetCarToStart(),
     getOffTrack: () => physics.isOffTrack(),
+    getShadow: () => ({
+      sun: sun.position.toArray(),
+      target: sun.target.position.toArray(),
+    }),
   };
 }
 
@@ -66,6 +72,15 @@ function stepSimulation(dt) {
   const rawInput = race.state === 'racing' ? input.readRawInput() : ZERO_INPUT;
   const info = physics.updatePhysics(dt, rawInput);
   car.syncMesh(dt);
+  return info;
+}
+
+// One fixed-step slice of the racing state: race clock, physics, checkpoint
+// and lap logic. Shared by the main loop and the ?debug test driver.
+function stepRacing(dt) {
+  race.raceTime += dt;
+  const info = stepSimulation(dt);
+  raceCtl.updateCheckpoints(info.index);
   return info;
 }
 
@@ -116,9 +131,7 @@ function animate() {
         race.goTimer = 0;
       }
     }
-    race.raceTime += dt;
-    const info = stepSimulation(dt);
-    raceCtl.updateCheckpoints(info.index);
+    stepRacing(dt);
     cameraRig.updateChase(dt);
     refreshHud();
   } else if (race.state === 'finished') {
@@ -126,6 +139,9 @@ function animate() {
     cameraRig.updateChase(dt);
     refreshHud();
   }
+
+  // Keep the (tight) sun shadow frustum centred on the car.
+  updateShadow(car.state.pos);
 
   renderer.render(scene, camera);
 }

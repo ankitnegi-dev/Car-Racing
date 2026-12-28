@@ -429,7 +429,8 @@ function pageLogicPart1() {
 
     async function driveLap(nFrames) {
       const seq = [];
-      for (let k = 1; k <= 7; k++) {
+      const cpCount = g.track.NUM_CHECKPOINTS;
+      for (let k = 1; k < cpCount; k++) {
         teleport(cp[k]);
         await frames(nFrames);
         seq.push(race().nextCheckpoint);

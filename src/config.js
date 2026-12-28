@@ -1,11 +1,12 @@
-// Game constants — values are identical to the original single-file version (Phase 0A).
-// Tuning changes belong in later phases, not in the refactor.
+// Game constants.
+// Phase 0B: larger circuit (≈4× the v1 lap length) with scaled samples,
+// checkpoints and tolerances. Handling constants are unchanged from v1.
 
 export const TOTAL_LAPS = 3;
-export const TRACK_WIDTH = 14;
-export const TRACK_SAMPLES = 400;      // centerline samples for mesh + lookup
-export const NUM_CHECKPOINTS = 8;      // must be passed in order for a valid lap
-export const CP_WINDOW = 14;           // sample-index tolerance for checkpoint hits
+export const TRACK_WIDTH = 16;
+export const TRACK_SAMPLES = 1200;     // centerline samples for mesh + lookup (~1.9 u spacing)
+export const NUM_CHECKPOINTS = 16;     // must be passed in order for a valid lap
+export const CP_WINDOW = 28;           // sample-index tolerance (~53 u) for checkpoint hits
 
 export const MAX_SPEED = 55;           // units/sec
 export const MAX_REVERSE = 12;

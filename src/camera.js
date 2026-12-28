@@ -1,12 +1,18 @@
 // Chase camera (frame-rate independent smoothing) + orbiting menu camera.
-// Math is identical to v1 (Phase 0A).
 
 import * as THREE from 'three';
+
+// Menu orbit pulled back and raised to frame the whole 720×475 circuit.
+// Starts south of the start/finish straight so the circuit sits in front of
+// the menu panel; it then slowly orbits the track centre.
+const MENU_RADIUS = 420;
+const MENU_HEIGHT = 380;
+const MENU_START_ANGLE = Math.PI / 2;
 
 export function createCameraRig(camera, car) {
   const camTarget = new THREE.Vector3();
   let camInit = false;
-  let menuAngle = 0;
+  let menuAngle = MENU_START_ANGLE;
 
   function updateChase(dt) {
     const fwd = new THREE.Vector3(Math.sin(car.yaw), 0, Math.cos(car.yaw));
@@ -28,7 +34,7 @@ export function createCameraRig(camera, car) {
 
   function updateMenu(dt) {
     menuAngle += dt * 0.15;
-    camera.position.set(Math.cos(menuAngle) * 150, 70, Math.sin(menuAngle) * 150);
+    camera.position.set(Math.cos(menuAngle) * MENU_RADIUS, MENU_HEIGHT, Math.sin(menuAngle) * MENU_RADIUS);
     camera.lookAt(0, 0, 0);
   }
 
