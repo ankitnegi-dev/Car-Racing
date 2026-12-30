@@ -10,7 +10,7 @@ No third-party art or audio files have been downloaded or added (Phase 0B dressi
 
 - Procedural textures & geometry for the track: asphalt, curb and checkered start-line textures, spline road mesh, gantry posts — `src/track.js`
 - Dusk-into-night sky dome shader (bands, stars, horizon glow), ground plane, sun/shadows, hemisphere/fill lighting and height-less distance fog — `src/scene.js`
-- Placeholder box car + cylinder wheels, with a soft blob shadow used when sun shadows are off (Low) — `src/car.js`
+- Procedural race car (Phase 1): lofted superellipse body shell, glass canopy + painted roof, swept fender flares and arch liners, carbon splitter/skirts/diffuser with fins, quad exhausts, wing with endplates, emissive headlights + full-width tail bar, mirrors, hood vents, twin ivory stripes, lathe-profiled tyres with 7-spoke rims/brake discs/red calipers, and curved "07" door roundels (canvas texture) — `src/car-model.js`, wired through `src/car.js`; the soft blob shadow for Low preset stays in `src/car.js`
 - Zone terrain dressing: valley floor, river/lake, distant mountain ridge, ring of forested hills, haze trees — `src/dressing-terrain.js`
 - City dressing: procedural canvas facade/window textures, 58 instanced/LOD buildings across 3 distance tiers, 6 hero towers with crowns and beacons, rooftop fictional-brand sign, 3 grandstands, pit building with garage bays and plaza plates — `src/dressing-city.js`
 - Forest dressing: 5 `THREE.LOD` pine clusters (instanced high-detail trunks/foliage + low-poly silhouettes), density scaled per graphics preset — `src/dressing-forest.js`
