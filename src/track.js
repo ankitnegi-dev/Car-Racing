@@ -91,45 +91,8 @@ export function createTrack(scene) {
     centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
   });
 
-  // Kept at 0.04 for the placeholder curbs / start line / gantry posts below.
+  // Kept at 0.04 for the placeholder start line / gantry posts below.
   const ROAD_Y = 0.04;
-
-  function buildRibbon(innerLateral, outerLateral, material, vTiles) {
-    const positions = [];
-    const uvs = [];
-    const indices = [];
-    for (let i = 0; i <= TRACK_SAMPLES; i++) {
-      const a = roadsidePoint(i, innerLateral);
-      const b = roadsidePoint(i, outerLateral);
-      positions.push(a.x, ROAD_Y, a.z, b.x, ROAD_Y, b.z);
-      const v = (i / TRACK_SAMPLES) * vTiles;
-      uvs.push(0, v, 1, v);
-      if (i < TRACK_SAMPLES) {
-        const r = i * 2;
-        indices.push(r, r + 1, r + 2, r + 1, r + 3, r + 2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-
-  // Red/white curbs just outside both road edges (~3.5 world units per tile,
-  // matching v1's curb rhythm).
-  const CURB_WIDTH = 1.5;
-  const CURB_TILES = 650;
-  const curbTexture = makeCanvasTexture(64, 32, (g, w, h) => {
-    g.fillStyle = '#c22f2f'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w / 2, h);
-  });
-  const curbMat = new THREE.MeshStandardMaterial({ map: curbTexture, roughness: 0.9 });
-  scene.add(buildRibbon(halfW, halfW + CURB_WIDTH, curbMat, CURB_TILES));
-  scene.add(buildRibbon(-halfW - CURB_WIDTH, -halfW, curbMat, CURB_TILES));
 
   // Checkered start/finish line across the road at sample 0.
   {

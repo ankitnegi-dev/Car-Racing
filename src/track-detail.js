@@ -1,13 +1,17 @@
 // Phase 1 track surface visuals (all procedural, no downloads).
 //
 // The road ribbon stays 16 u wide (halfW = 8) at the same ROAD_Y = 0.04 as
-// before; only the material is upgraded here.
+// before, and the raised kerbs keep the original 1.5 u footprint outside each
+// road edge (built on the same centerline offsets).
 
 import * as THREE from 'three';
 import { mulberry32 } from './dressing-utils.js';
 
 export const ROAD_Y = 0.04;
+export const CURB_WIDTH = 1.5;
+const GROUND_Y = -0.25;
 const ROAD_TILES = 450;
+const CURB_TILES = 650;
 
 // ------------------------------ textures ------------------------------------
 function seededCanvas(w, h, draw, { repeat = false, srgb = true, anisotropy = 8 } = {}) {
@@ -122,6 +126,35 @@ function makeAsphaltBumpTexture() {
   }, { repeat: true, srgb: false, anisotropy: 4 });
 }
 
+function makeCurbTexture() {
+  const rnd = mulberry32(0xc0b0c5);
+  return seededCanvas(64, 128, (g, w, h) => {
+    // Alternating blocks along v: white top half, red bottom half.
+    g.fillStyle = '#e9e6dd';
+    g.fillRect(0, 0, w, h / 2);
+    g.fillStyle = '#c2212a';
+    g.fillRect(0, h / 2, w, h / 2);
+    // Scuffs / grime speckle.
+    for (let i = 0; i < 220; i++) {
+      g.fillStyle = `rgba(20,20,24,${(0.08 + rnd() * 0.22).toFixed(2)})`;
+      const ww = 1 + rnd() * 4, hh = 1 + rnd() * 7;
+      g.fillRect(rnd() * w, rnd() * h, ww, hh);
+    }
+    // Darker outer edge (u -> 1) and a soft shadow at the road-edge join.
+    const out = g.createLinearGradient(0, 0, w, 0);
+    out.addColorStop(0, 'rgba(0,0,0,0.34)');
+    out.addColorStop(0.12, 'rgba(0,0,0,0.06)');
+    out.addColorStop(0.62, 'rgba(0,0,0,0)');
+    out.addColorStop(1, 'rgba(0,0,0,0.30)');
+    g.fillStyle = out;
+    g.fillRect(0, 0, w, h);
+    // Block joints.
+    g.fillStyle = 'rgba(16,17,20,0.42)';
+    g.fillRect(0, 0, w, 2);
+    g.fillRect(0, h / 2 - 1, w, 2);
+  }, { repeat: true });
+}
+
 // ------------------------------ main builder ---------------------------------
 export function createTrackDetail(scene, {
   roadsidePoint, halfW, TRACK_SAMPLES,
@@ -129,7 +162,7 @@ export function createTrackDetail(scene, {
   const group = new THREE.Group();
   group.name = 'track-detail';
   scene.add(group);
-  const stats = { road: 0, meshes: 0 };
+  const stats = { road: 0, curbs: 0, meshes: 0 };
 
   const countTris = (geo) => (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
 
@@ -164,6 +197,50 @@ export function createTrackDetail(scene, {
     stats.road = countTris(geo);
     stats.meshes++;
   }
+
+  // ------------------------------ 3D kerbs -----------------------------------
+  // Raised profile across the same 1.5 u footprint as the Phase 0A curbs.
+  // Profile: distance outward from the road edge (0..1.5) + height.
+  const curbMat = new THREE.MeshStandardMaterial({
+    map: makeCurbTexture(), roughness: 0.84, metalness: 0.02,
+  });
+  const CURB_D = [0, 0.08, 0.28, 0.70, 1.12, 1.38, 1.50, 1.50];
+  const CURB_H = [ROAD_Y + 0.004, 0.10, 0.16, 0.196, 0.172, 0.108, 0.042, GROUND_Y + 0.005];
+  const CURB_U = [0, 0.06, 0.2, 0.48, 0.76, 0.92, 1, 1];
+
+  function buildKerb(side) {
+    const P = CURB_D.length;
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= TRACK_SAMPLES; i++) {
+      for (let j = 0; j < P; j++) {
+        const pt = roadsidePoint(i, side * (halfW + CURB_D[j]));
+        pos.push(pt.x, CURB_H[j], pt.z);
+        uv.push(CURB_U[j], (i / TRACK_SAMPLES) * CURB_TILES);
+      }
+      if (i < TRACK_SAMPLES) {
+        for (let j = 0; j < P - 1; j++) {
+          const a = i * P + j, b = a + 1;
+          const c = (i + 1) * P + j, d = c + 1;
+          // Mirror the winding on the left kerb so both face up/outward.
+          if (side > 0) idx.push(a, b, c, b, d, c);
+          else idx.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, curbMat);
+    mesh.name = side > 0 ? 'track-kerb-right' : 'track-kerb-left';
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    stats.curbs += countTris(geo) / 2;
+    stats.meshes++;
+  }
+  buildKerb(1);
+  buildKerb(-1);
 
   return { group, stats };
 }
