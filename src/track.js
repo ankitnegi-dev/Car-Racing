@@ -170,47 +170,17 @@ export function createTrack(scene) {
     line.rotation.y = yaw0; // width spans the road (lateral axis)
     line.position.copy(centerSamples[0]).setY(ROAD_Y + 0.035);
     scene.add(line);
+  }
 
-    // Simple start gantry: two posts + banner.
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x222831 });
-    const bannerMat = new THREE.MeshStandardMaterial({ color: 0xffd75e });
+  // Start gantry posts (banner comes from signage.js).
+  {
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.6, metalness: 0.4 });
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), postMat);
       const p = roadsidePoint(0, side * (halfW + 1.6));
       post.position.set(p.x, 3.5, p.z);
       post.castShadow = true;
       scene.add(post);
-    }
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH + 3.2, 1.2, 0.6), bannerMat);
-    banner.position.copy(centerSamples[0]).setY(7.2);
-    banner.rotation.y = yaw0; // span across the road, like the start line
-    banner.castShadow = true;
-    scene.add(banner);
-  }
-
-  // Placeholder low-poly trees (same count/style as v1, scattered over the
-  // larger site; full zone dressing with instancing comes later).
-  {
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 1 });
-    let placed = 0, attempts = 0;
-    while (placed < 46 && attempts < 1200) {
-      attempts++;
-      const x = (Math.random() * 2 - 1) * 470;
-      const z = (Math.random() * 2 - 1) * 340;
-      if (nearestTrackInfo(x, z).dist < halfW + 13) continue;
-      const s = 0.9 + Math.random() * 1.1;
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 2 * s, 6), trunkMat);
-      trunk.position.y = s;
-      trunk.castShadow = true;
-      const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2 * s, 4.5 * s, 7), leafMat);
-      leaves.position.y = 2 * s + 2 * s;
-      leaves.castShadow = true;
-      tree.add(trunk, leaves);
-      tree.position.set(x, 0, z);
-      scene.add(tree);
-      placed++;
     }
   }
 

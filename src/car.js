@@ -33,6 +33,29 @@ export function createCar(scene) {
     wheels.push(wheel);
     if (front) frontPivots.push(pivot);
   }
+  // Soft contact shadow used when a preset has real sun shadows switched off.
+  const blobShadow = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(0,0,0,0.62)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.34)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv);
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 6.2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.055;
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    carMesh.add(mesh);
+    return mesh;
+  })();
   scene.add(carMesh);
 
   // Car state lives apart from the mesh; the mesh reflects it every frame.
@@ -62,5 +85,5 @@ export function createCar(scene) {
     carMesh.rotation.y = state.yaw;
   }
 
-  return { mesh: carMesh, state, wheels, frontPivots, syncMesh, place, WHEEL_RADIUS };
+  return { mesh: carMesh, state, wheels, frontPivots, syncMesh, place, WHEEL_RADIUS, blobShadow };
 }

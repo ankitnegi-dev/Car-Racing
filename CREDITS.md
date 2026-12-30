@@ -6,12 +6,18 @@
 | Three.js (`three.module.js`) | 0.160.0 (r160) | MIT | https://threejs.org / https://github.com/mrdoob/three.js | `assets/vendor/three/build/three.module.js` (LICENSE: `assets/vendor/three/LICENSE`) |
 
 ## Game art & audio
-Nothing has been downloaded yet. All current visuals are procedurally generated at runtime in code:
+No third-party art or audio files have been downloaded or added (Phase 0B dressing is 100% procedural; nothing from Poly Haven / ambientCG / Kenney is bundled yet). All current visuals are generated at runtime in code:
 
-- Asphalt, curb and checkered start-line textures — `THREE.CanvasTexture` drawn in `src/track.js`
-- Sky gradient dome shader, ground plane, lights — `src/scene.js`
-- Placeholder box car + cylinder wheels — `src/car.js`
-- Spline track geometry, start gantry, low-poly trees — `src/track.js`
+- Procedural textures & geometry for the track: asphalt, curb and checkered start-line textures, spline road mesh, gantry posts — `src/track.js`
+- Dusk-into-night sky dome shader (bands, stars, horizon glow), ground plane, sun/shadows, hemisphere/fill lighting and height-less distance fog — `src/scene.js`
+- Placeholder box car + cylinder wheels, with a soft blob shadow used when sun shadows are off (Low) — `src/car.js`
+- Zone terrain dressing: valley floor, river/lake, distant mountain ridge, ring of forested hills, haze trees — `src/dressing-terrain.js`
+- City dressing: procedural canvas facade/window textures, 58 instanced/LOD buildings across 3 distance tiers, 6 hero towers with crowns and beacons, rooftop fictional-brand sign, 3 grandstands, pit building with garage bays and plaza plates — `src/dressing-city.js`
+- Forest dressing: 5 `THREE.LOD` pine clusters (instanced high-detail trunks/foliage + low-poly silhouettes), density scaled per graphics preset — `src/dressing-forest.js`
+- Track furniture: instanced guardrails, red/white corner barrier blocks, tyre stacks, pit wall panels, streetlights with emissive heads and ground light pools, corner work lights, 4 dynamic point lights — `src/dressing-furniture.js`
+- Bridge and tunnel structures: deck, piers, pylons, railings, lamps, tiled tunnel liner, hazard bands, ceiling fixtures, "DUSK TUNNEL" portal sign, all with procedural canvas textures — `src/dressing-structures.js`
+- Signage (all canvas-drawn textures on instanced geometry): braking-distance boards (100 m / 50 m / 25 m before T1, Esses, Hairpin, Top-left, Bottom-left), left/right corner chevron arrows, 7 fictional-brand billboards (VOLTIC, APEX, NOVA, ORBITAL, DUSK FM, HALO, TURBINE), hairpin approach + apex boards, start gantry banner and start lights — `src/signage.js`
+- Graphics presets (Low / Medium / High) and orchestration of the above — `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`
 - Favicon (`assets/favicon.svg`) — original SVG speedometer drawn for this project (in-house, not third-party)
 - Top-down layout preview (`docs/track-layout.png`) — rendered from the runtime track spline/sample data for Phase 0B review
 
