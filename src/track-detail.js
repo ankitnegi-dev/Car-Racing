@@ -1,8 +1,12 @@
-// Phase 1 track surface visuals (all procedural, no downloads).
+// Phase 1 track surface + start-gantry visuals (all procedural, no downloads).
 //
-// The road ribbon stays 16 u wide (halfW = 8) at the same ROAD_Y = 0.04 as
-// before, and the raised kerbs keep the original 1.5 u footprint outside each
-// road edge (built on the same centerline offsets).
+// Replaces the placeholder road/curb ribbons and two gantry posts from
+// Phase 0A while keeping every gameplay-facing value in track.js untouched:
+// the road stays 16 u wide (halfW = 8), the curb footprint stays 1.5 u outside
+// each road edge, the road surface stays at ROAD_Y = 0.04, and the start line
+// stays centred on sample 0. The gantry frame is built around the existing
+// signage banner (width 18.4, y 7.2, +-0.34 offset) and five light pods
+// (y 6.55) so nothing from signage.js has to move.
 
 import * as THREE from 'three';
 import { mulberry32 } from './dressing-utils.js';
@@ -155,14 +159,98 @@ function makeCurbTexture() {
   }, { repeat: true });
 }
 
+function makeCheckerTexture() {
+  const rnd = mulberry32(0x574a27);
+  return seededCanvas(512, 64, (g, w, h) => {
+    const cols = 16, rows = 2;
+    const cw = w / cols, ch = h / rows;
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        g.fillStyle = (x + y) % 2 === 0 ? '#f3f3f0' : '#101216';
+        g.fillRect(x * cw, y * ch, cw + 0.5, ch + 0.5);
+      }
+    }
+    // Light rubber wear so it doesn't look like a pasted sticker.
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = `rgba(28,29,34,${(0.06 + rnd() * 0.16).toFixed(2)})`;
+      g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 7, 1 + rnd() * 2);
+    }
+    g.fillStyle = 'rgba(10,11,14,0.35)';
+    g.fillRect(0, 0, w, 2);
+    g.fillRect(0, h - 2, w, 2);
+  });
+}
+
+function makeHazardTexture() {
+  return seededCanvas(128, 32, (g, w, h) => {
+    g.fillStyle = '#e7b322';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#15171c';
+    for (let x = -h; x < w + h; x += 32) {
+      g.beginPath();
+      g.moveTo(x, h); g.lineTo(x + 14, h); g.lineTo(x + 14 + h, 0); g.lineTo(x + h, 0);
+      g.closePath(); g.fill();
+    }
+  }, { repeat: true });
+}
+
+// --------------------------- geometry helpers --------------------------------
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+const _up = new THREE.Vector3(0, 1, 0);
+const _dir = new THREE.Vector3();
+const _mid = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _scale = new THREE.Vector3();
+const _mat = new THREE.Matrix4();
+const _pos = new THREE.Vector3();
+
+// Queue a box beam from point a to point b with cross-section sx x sz.
+function pushBeam(list, a, b, sx = 0.07, sz = 0.07) {
+  _dir.subVectors(b, a);
+  const len = _dir.length();
+  if (len < 1e-4) return;
+  _mid.addVectors(a, b).multiplyScalar(0.5);
+  _quat.setFromUnitVectors(_up, _dir.multiplyScalar(1 / len));
+  _scale.set(sx, len, sz);
+  list.push({ pos: _mid.clone(), quat: _quat.clone(), scale: _scale.clone() });
+}
+
+function pushBoxAt(list, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  _pos.set(x, y, z);
+  _quat.setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
+  _scale.set(sx, sy, sz);
+  list.push({ pos: _pos.clone(), quat: _quat.clone(), scale: _scale.clone() });
+}
+
+function mergedMesh(list, material, name) {
+  const positions = [];
+  const unitPos = UNIT_BOX.getAttribute('position');
+  for (const it of list) {
+    _mat.compose(it.pos, it.quat, it.scale);
+    for (let i = 0; i < unitPos.count; i++) {
+      _pos.fromBufferAttribute(unitPos, i).applyMatrix4(_mat);
+      positions.push(_pos.x, _pos.y, _pos.z);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 // ------------------------------ main builder ---------------------------------
 export function createTrackDetail(scene, {
-  roadsidePoint, halfW, TRACK_SAMPLES,
+  centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
 }) {
   const group = new THREE.Group();
   group.name = 'track-detail';
   scene.add(group);
-  const stats = { road: 0, curbs: 0, meshes: 0 };
+  const stats = { road: 0, curbs: 0, gantry: 0, line: 0, meshes: 0 };
 
   const countTris = (geo) => (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
 
@@ -241,6 +329,159 @@ export function createTrackDetail(scene, {
   }
   buildKerb(1);
   buildKerb(-1);
+
+  // --------------------------- start/finish line ------------------------------
+  {
+    const checker = makeCheckerTexture();
+    const t0 = tangentSamples[0];
+    const yaw0 = Math.atan2(t0.x, t0.z);
+    const lineGeo = new THREE.PlaneGeometry(halfW * 2, 3.6);
+    lineGeo.rotateX(-Math.PI / 2);
+    const line = new THREE.Mesh(
+      lineGeo,
+      new THREE.MeshStandardMaterial({ map: checker, roughness: 0.88, metalness: 0.02 })
+    );
+    line.name = 'track-start-line';
+    line.rotation.y = yaw0;
+    line.position.copy(centerSamples[0]).setY(ROAD_Y + 0.035);
+    line.receiveShadow = true;
+    group.add(line);
+    stats.line = countTris(lineGeo);
+    stats.meshes++;
+  }
+
+  // ----------------------------- start gantry ---------------------------------
+  // Box-truss gantry built around signage.js: banner (18.4 x 1.08 at y 7.2,
+  // +-0.34 along the track), 5 light pods (y 6.55, along -0.55 toward grid).
+  {
+    const p0 = centerSamples[0];
+    const t0 = tangentSamples[0];
+    const rx = -t0.z, rz = t0.x; // lateral axis (matches roadsidePoint)
+    // lat = right(+)/left(-) of travel? Matches roadsidePoint's sign convention;
+    // the gantry is symmetric so only the axis matters.
+    const W = (lat, y, along = 0) => new THREE.Vector3(
+      p0.x + rx * lat + t0.x * along, y, p0.z + rz * lat + t0.z * along
+    );
+
+    const steel = [];
+    const concrete = [];
+    const hazard = [];
+    const beacons = [];
+
+    const COL_LAT = 10.0;      // column centreline lateral offset
+    const COL_HALF = 0.30;     // half-width of the 4-chord column
+    const COL_BASE = 0.36;
+    const COL_TOP = 8.36;
+    const BEAM_Y = 8.02;       // top truss centre (banner top is 7.74)
+    const BEAM_HALF = 0.26;
+
+    for (const side of [-1, 1]) {
+      const L = side * COL_LAT;
+      const c = COL_HALF;
+      const corners = [[-c, -c], [c, -c], [c, c], [-c, c]];
+      // 4 vertical chords.
+      for (const [dl, da] of corners) {
+        pushBeam(steel, W(L + dl, COL_BASE, da), W(L + dl, COL_TOP, da), 0.075, 0.075);
+      }
+      // Lacing frames + zig-zag diagonals up the column.
+      const levels = [0.6, 1.5, 2.4, 3.3, 4.2, 5.1, 6.0, 6.9, 7.75, 8.25];
+      for (let k = 0; k < levels.length; k++) {
+        const y = levels[k];
+        pushBeam(steel, W(L - c, y, -c), W(L + c, y, -c), 0.05, 0.05);
+        pushBeam(steel, W(L - c, y, c), W(L + c, y, c), 0.05, 0.05);
+        pushBeam(steel, W(L - c, y, -c), W(L - c, y, c), 0.05, 0.05);
+        pushBeam(steel, W(L + c, y, -c), W(L + c, y, c), 0.05, 0.05);
+        if (k < levels.length - 1) {
+          const y2 = levels[k + 1];
+          const flip = k % 2 === 0 ? 1 : -1;
+          // Front/back faces (along = +-c).
+          for (const a of [-c, c]) {
+            pushBeam(steel, W(L - c * flip, y, a), W(L + c * flip, y2, a), 0.045, 0.045);
+          }
+          // Side faces (lat = +-c).
+          for (const dl of [-c, c]) {
+            pushBeam(steel, W(L + dl, y, -c * flip), W(L + dl, y2, c * flip), 0.045, 0.045);
+          }
+        }
+      }
+      // Base plinth + hazard sleeve + top cap plate.
+      pushBoxAt(concrete, W(L, 0.06, 0).x, 0.06, W(L, 0.06, 0).z, 1.56, 0.62, 1.56);
+      pushBoxAt(hazard, W(L, 0.43, 0).x, 0.43, W(L, 0.43, 0).z, 1.38, 0.22, 1.38);
+      pushBoxAt(steel, W(L, 0.44, 0).x, 0.44, W(L, 0.44, 0).z, 0.86, 0.05, 0.86);
+      pushBoxAt(steel, W(L, COL_TOP + 0.03, 0).x, COL_TOP + 0.03, W(L, COL_TOP + 0.03, 0).z, 0.84, 0.06, 0.84);
+      // Beacon on top of each column.
+      const bp = W(L, COL_TOP + 0.16, 0);
+      beacons.push({ x: bp.x, y: bp.y, z: bp.z });
+    }
+
+    // Top crossbeam: 4 chords + lacing + zig-zag diagonals.
+    const beamLat = COL_LAT + COL_HALF + 0.01;
+    for (const dy of [-BEAM_HALF, BEAM_HALF]) {
+      for (const da of [-BEAM_HALF, BEAM_HALF]) {
+        pushBeam(steel, W(-beamLat, BEAM_Y + dy, da), W(beamLat, BEAM_Y + dy, da), 0.08, 0.08);
+      }
+    }
+    const stations = 18;
+    for (let s = 0; s <= stations; s++) {
+      const lat = -beamLat + (2 * beamLat) * (s / stations);
+      for (const da of [-BEAM_HALF, BEAM_HALF]) {
+        pushBeam(steel, W(lat, BEAM_Y - BEAM_HALF, da), W(lat, BEAM_Y + BEAM_HALF, da), 0.05, 0.05);
+      }
+      pushBeam(steel, W(lat, BEAM_Y - BEAM_HALF, -BEAM_HALF), W(lat, BEAM_Y - BEAM_HALF, BEAM_HALF), 0.05, 0.05);
+      pushBeam(steel, W(lat, BEAM_Y + BEAM_HALF, -BEAM_HALF), W(lat, BEAM_Y + BEAM_HALF, BEAM_HALF), 0.05, 0.05);
+      if (s < stations) {
+        const lat2 = -beamLat + (2 * beamLat) * ((s + 1) / stations);
+        const flip = s % 2 === 0 ? 1 : -1;
+        for (const da of [-BEAM_HALF, BEAM_HALF]) {
+          pushBeam(steel, W(lat, BEAM_Y - BEAM_HALF * flip, da), W(lat2, BEAM_Y + BEAM_HALF * flip, da), 0.045, 0.045);
+        }
+      }
+    }
+
+    // Lower light rail on the approach side (along = -0.52, y = 6.62) that
+    // carries the five signage light pods (y 6.55, along -0.55). Bracketed
+    // back to both columns so it never crosses the banner face at +-0.34.
+    const RAIL_ALONG = -0.52;
+    const RAIL_Y = 6.62;
+    pushBeam(steel, W(-9.72, RAIL_Y, RAIL_ALONG), W(9.72, RAIL_Y, RAIL_ALONG), 0.16, 0.16);
+    for (const side of [-1, 1]) {
+      const L = side * 9.72;
+      pushBeam(steel, W(L, RAIL_Y, -0.34), W(L, RAIL_Y, RAIL_ALONG), 0.1, 0.1);
+      pushBeam(steel, W(L, RAIL_Y + 0.72, -0.34), W(L, RAIL_Y, RAIL_ALONG), 0.06, 0.06);
+    }
+
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x2b323d, metalness: 0.62, roughness: 0.44 });
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, metalness: 0.0, roughness: 0.92 });
+    const hazardMat = new THREE.MeshStandardMaterial({ map: makeHazardTexture(), roughness: 0.7, metalness: 0.05 });
+    const beaconMat = new THREE.MeshStandardMaterial({
+      color: 0x40080a, emissive: 0xff2a1e, emissiveIntensity: 2.8, roughness: 0.35,
+    });
+
+    const trussMesh = mergedMesh(steel, steelMat, 'gantry-truss');
+    const plinthMesh = mergedMesh(concrete, concreteMat, 'gantry-plinths');
+    const hazardMesh = mergedMesh(hazard, hazardMat, 'gantry-hazard');
+    group.add(trussMesh, plinthMesh, hazardMesh);
+    stats.gantry = countTris(trussMesh.geometry) + countTris(plinthMesh.geometry) + countTris(hazardMesh.geometry);
+    stats.meshes += 3;
+
+    // Two emissive beacons (one merged pair via InstancedMesh).
+    const beaconGeo = new THREE.SphereGeometry(0.11, 10, 8);
+    const beaconMesh = new THREE.InstancedMesh(beaconGeo, beaconMat, beacons.length);
+    const dummy = new THREE.Object3D();
+    beacons.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.updateMatrix();
+      beaconMesh.setMatrixAt(i, dummy.matrix);
+    });
+    beaconMesh.instanceMatrix.needsUpdate = true;
+    beaconMesh.name = 'gantry-beacons';
+    group.add(beaconMesh);
+    stats.gantry += countTris(beaconGeo) * beacons.length;
+    stats.meshes++;
+  }
+
+  // Dispose the shared unit box template (never rendered directly).
+  UNIT_BOX.dispose();
 
   return { group, stats };
 }

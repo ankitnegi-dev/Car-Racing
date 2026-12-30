@@ -71,64 +71,13 @@ export function createTrack(scene) {
     return new THREE.Vector3(c.x - t.z * lateral, 0, c.z + t.x * lateral);
   }
 
-  function makeCanvasTexture(w, h, draw) {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    draw(canvas.getContext('2d'), w, h);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  // Road surface (Phase 1 asphalt textures + lane markings) comes from
-  // track-detail.js; gameplay geometry stays unchanged.
+  // Road surface, 3D kerbs, start/finish line and gantry frame (Phase 1).
+  // Gameplay geometry (centerline, halfW, road width, curb footprint) is
+  // unchanged; only the visuals are upgraded in track-detail.js.
   const halfW = TRACK_WIDTH / 2;
   const detail = createTrackDetail(scene, {
     centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
   });
-
-  // Kept at 0.04 for the placeholder start line / gantry posts below.
-  const ROAD_Y = 0.04;
-
-  // Checkered start/finish line across the road at sample 0.
-  {
-    const checker = makeCanvasTexture(128, 32, (g, w, h) => {
-      const cw = w / 8, ch = h / 2;
-      for (let x = 0; x < 8; x++) {
-        for (let y = 0; y < 2; y++) {
-          g.fillStyle = (x + y) % 2 === 0 ? '#111111' : '#f5f5f5';
-          g.fillRect(x * cw, y * ch, cw, ch);
-        }
-      }
-    });
-    const t0 = tangentSamples[0];
-    const yaw0 = Math.atan2(t0.x, t0.z);
-    const lineGeo = new THREE.PlaneGeometry(TRACK_WIDTH, 3.6);
-    lineGeo.rotateX(-Math.PI / 2); // lay flat: width stays on local X
-    const line = new THREE.Mesh(
-      lineGeo,
-      new THREE.MeshStandardMaterial({ map: checker, roughness: 0.9 })
-    );
-    line.rotation.y = yaw0; // width spans the road (lateral axis)
-    line.position.copy(centerSamples[0]).setY(ROAD_Y + 0.035);
-    scene.add(line);
-  }
-
-  // Start gantry posts (banner comes from signage.js).
-  {
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.6, metalness: 0.4 });
-    for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), postMat);
-      const p = roadsidePoint(0, side * (halfW + 1.6));
-      post.position.set(p.x, 3.5, p.z);
-      post.castShadow = true;
-      scene.add(post);
-    }
-  }
 
   // ------------------------- Track lookup + checkpoints ----------------------
   function nearestTrackInfo(x, z) {
