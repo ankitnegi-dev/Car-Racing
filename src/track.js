@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { TRACK_WIDTH, TRACK_SAMPLES, NUM_CHECKPOINTS } from './config.js';
+import { createTrackDetail } from './track-detail.js';
 
 // Closed-loop control points [x, z] (world units). Travel direction is the
 // order of this list; sample 0 / finish line is at [-140, 235] heading +X.
@@ -83,27 +84,14 @@ export function createTrack(scene) {
     return tex;
   }
 
-  // Asphalt with white edge lines + dashed yellow center line (tiles along v).
-  // Tile density matches v1 (~5.06 world units per tile).
-  const ROAD_TILES = 450;
-  const roadTexture = makeCanvasTexture(256, 256, (g, w, h) => {
-    g.fillStyle = '#3b3b40';
-    g.fillRect(0, 0, w, h);
-    // asphalt noise
-    for (let i = 0; i < 900; i++) {
-      const v = 50 + Math.random() * 25;
-      g.fillStyle = `rgb(${v},${v},${v + 4})`;
-      g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
-    g.fillStyle = '#e8e8e8';
-    g.fillRect(0, 0, 12, h);
-    g.fillRect(w - 12, 0, 12, h);
-    g.fillStyle = '#d8b93a';
-    g.fillRect(w / 2 - 5, 20, 10, 90);
-    g.fillRect(w / 2 - 5, 150, 10, 90);
+  // Road surface (Phase 1 asphalt textures + lane markings) comes from
+  // track-detail.js; gameplay geometry stays unchanged.
+  const halfW = TRACK_WIDTH / 2;
+  const detail = createTrackDetail(scene, {
+    centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
   });
-  roadTexture.repeat.set(1, 1);
 
+  // Kept at 0.04 for the placeholder curbs / start line / gantry posts below.
   const ROAD_Y = 0.04;
 
   function buildRibbon(innerLateral, outerLateral, material, vTiles) {
@@ -130,11 +118,6 @@ export function createTrack(scene) {
     mesh.receiveShadow = true;
     return mesh;
   }
-
-  const halfW = TRACK_WIDTH / 2;
-  scene.add(buildRibbon(-halfW, halfW,
-    new THREE.MeshStandardMaterial({ map: roadTexture, roughness: 0.95 }),
-    ROAD_TILES));
 
   // Red/white curbs just outside both road edges (~3.5 world units per tile,
   // matching v1's curb rhythm).
@@ -220,5 +203,6 @@ export function createTrack(scene) {
     nearestTrackInfo,
     cyclicDist,
     length,
+    detail: detail.stats,
   };
 }
