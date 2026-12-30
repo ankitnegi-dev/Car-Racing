@@ -104,6 +104,10 @@ ui.finishedEl.addEventListener('click', () => raceCtl.onEnterPressed());
 
 const ZERO_INPUT = { steerTarget: 0, throttle: false, brake: false };
 
+// Debug-only free camera (used by screenshot scripts under ?debug). Inert
+// during normal play.
+let freeCam = null;
+
 // ----------------------------- Debug/test hook ------------------------------
 // Only exposed with ?debug (used by tools/measure.cjs). Inert otherwise.
 if (params.has('debug')) {
@@ -122,6 +126,7 @@ if (params.has('debug')) {
       cyclicDist: track.cyclicDist,
       nearestTrackInfo: track.nearestTrackInfo,
       length: track.length,
+      detail: track.detail,
     },
     getRace: () => ({ ...race }),
     setState: (v) => { race.state = v; },
@@ -153,6 +158,44 @@ if (params.has('debug')) {
       chipPreset: document.getElementById('fps-preset') ? document.getElementById('fps-preset').textContent : null,
     }),
     resetPerf: () => perf.reset(),
+    // ---- Phase 1 debug helpers (visual verification only) ----
+    placeCarAtSample: (sample, lateral = 0, yawOffset = 0) => {
+      const N = track.TRACK_SAMPLES;
+      const i = ((Math.round(sample) % N) + N) % N;
+      const t = track.tangentSamples[i];
+      car.place(track.roadsidePoint(i, lateral), Math.atan2(t.x, t.z) + yawOffset);
+      cameraRig.reset();
+      return { x: car.state.pos.x, z: car.state.pos.z, yaw: car.state.yaw };
+    },
+    setFreeCam: (pos, target) => {
+      freeCam = { pos: [...pos], target: [...target] };
+      return true;
+    },
+    clearFreeCam: () => {
+      freeCam = null;
+      cameraRig.reset();
+    },
+    getCarInfo: () => {
+      car.mesh.updateMatrixWorld(true);
+      // Bounds of the car model itself (exclude the flat blob-shadow plane).
+      const box = new THREE.Box3();
+      const tmp = new THREE.Box3();
+      car.mesh.traverse((o) => {
+        if (!o.isMesh || o === car.blobShadow) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        box.union(tmp);
+      });
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      return {
+        ...car.stats,
+        wheelRadius: car.WHEEL_RADIUS,
+        wheels: car.wheels.length,
+        frontPivots: car.frontPivots.length,
+        size: size.toArray().map((v) => +v.toFixed(3)),
+      };
+    },
     getRenderInfo: () => {
       const v = new THREE.Vector2();
       renderer.getSize(v);
@@ -223,7 +266,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
   if (race.state === 'menu') {
-    cameraRig.updateMenu(dt);
+    if (!freeCam) cameraRig.updateMenu(dt);
   } else if (race.state === 'countdown') {
     race.countdownTimer -= dt;
     const n = Math.ceil(race.countdownTimer - 0.2);
@@ -237,7 +280,7 @@ function animate() {
       race.goTimer = dt;
     }
     stepSimulation(dt); // settled car, inputs frozen
-    cameraRig.updateChase(dt);
+    if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   } else if (race.state === 'racing') {
     // Finish showing "GO!" shortly after the race starts.
@@ -249,12 +292,17 @@ function animate() {
       }
     }
     stepRacing(dt);
-    cameraRig.updateChase(dt);
+    if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   } else if (race.state === 'finished') {
     stepSimulation(dt);
-    cameraRig.updateChase(dt);
+    if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
+  }
+
+  if (freeCam) {
+    camera.position.set(freeCam.pos[0], freeCam.pos[1], freeCam.pos[2]);
+    camera.lookAt(freeCam.target[0], freeCam.target[1], freeCam.target[2]);
   }
 
   // Keep the (tight) sun shadow frustum centred on the car.
