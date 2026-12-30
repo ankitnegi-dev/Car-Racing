@@ -20,6 +20,7 @@ No third-party art or audio files have been downloaded or added (Phase 0B dressi
 - Graphics presets (Low / Medium / High) and orchestration of the above — `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`
 - Favicon (`assets/favicon.svg`) — original SVG speedometer drawn for this project (in-house, not third-party)
 - Top-down layout preview (`docs/track-layout.png`) — rendered from the runtime track spline/sample data for Phase 0B review
+- README screenshot (`docs/screenshot.png`) — captured from the running game (original, in-house)
 
 CC0 assets (Poly Haven / ambientCG / Kenney) added in later phases will be listed here with source URLs and licence.
 
