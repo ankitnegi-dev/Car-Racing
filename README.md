@@ -4,6 +4,10 @@ A browser-based 3D time-trial racing game built with [Three.js](https://threejs.
 
 ![Dusk Valley Circuit start/finish gantry with the GT car](docs/screenshot.png)
 
+## Play it
+
+Play the latest build in your browser: https://ankitnegi-dev.github.io/Car-Racing/
+
 ## Run
 
 No build or `npm install` is required; Three.js is vendored under `assets/vendor/three/`.
@@ -49,7 +53,7 @@ Later phases (PBR/HDRI materials, wet-road reflections, bloom/ACES, height fog/l
 - `assets/vendor/three/` — vendored Three.js 0.160 (MIT) and its licence.
 - `docs/` — track layout preview and README screenshot.
 - `tools/` — optional Playwright-based browser test/measurement harness (`tools/measure.cjs`) and the baseline handling reference; not needed to play.
-- `CREDITS.md` — asset provenance (all art/audio is generated procedurally in code; no third-party art or audio has been downloaded).
+- `CREDITS.md` — asset provenance (all art is generated procedurally in code; no third-party art has been downloaded).
 
 ## Development notes
 
