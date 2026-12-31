@@ -1,8 +1,6 @@
-// Car state + mesh sync.
-// The car state (pos/yaw/speed/steer) lives apart from the mesh; syncMesh()
-// reflects it every frame. Phase 1 swaps the placeholder boxes for the
-// procedural detailed model in car-model.js without changing the state shape,
-// the wheel radius (0.42 u) or the mesh footprint envelope.
+// Car state and mesh sync: state lives apart from the mesh and is reflected
+// onto it every frame. The model keeps the state shape, 0.42 u wheel radius and
+// mesh footprint envelope of the original placeholder.
 
 import * as THREE from 'three';
 import { buildCarModel, WHEEL_RADIUS } from './car-model.js';
@@ -38,7 +36,6 @@ export function createCar(scene) {
   })();
   scene.add(carMesh);
 
-  // Car state lives apart from the mesh; the mesh reflects it every frame.
   const state = {
     pos: new THREE.Vector3(),
     yaw: 0,
@@ -46,7 +43,6 @@ export function createCar(scene) {
     steer: 0, // eased -1..1
   };
 
-  // Reflect state onto the mesh + animate wheels (was inside updatePhysics in v1).
   function syncMesh(dt) {
     carMesh.position.copy(state.pos);
     carMesh.rotation.y = state.yaw;
@@ -55,7 +51,6 @@ export function createCar(scene) {
     for (const w of wheels) w.rotation.x += spin;
   }
 
-  // Reset state + mesh to a pose (used by resetCarToStart).
   function place(pos, yaw) {
     state.pos.copy(pos);
     state.yaw = yaw;

@@ -1,5 +1,5 @@
-// Race state machine + lap/checkpoint/timer logic (Phase 0A: identical to v1).
-// States: menu -> countdown -> racing -> finished -> (restart -> countdown)
+// Race state machine and lap/checkpoint/timer logic.
+// States: menu, countdown, racing, finished, then countdown again on restart.
 
 import { TOTAL_LAPS, NUM_CHECKPOINTS, CP_WINDOW } from './config.js';
 import { formatTime } from './ui.js';

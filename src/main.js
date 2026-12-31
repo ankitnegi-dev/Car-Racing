@@ -1,7 +1,4 @@
 // Entry point: wires the modules together and runs the main loop.
-// Phase 0A refactor kept the original control flow (physics, checkpoints, laps,
-// states, HUD). Phase 0B adds zone dressing, graphics presets, an FPS counter
-// and the preset selector without touching gameplay logic.
 
 import * as THREE from 'three';
 import { TOTAL_LAPS, NUM_CHECKPOINTS, CP_WINDOW } from './config.js';
@@ -16,7 +13,7 @@ import { createInput } from './input.js';
 import { createDressing } from './dressing.js';
 import { PRESETS, PRESET_ORDER, DEFAULT_PRESET, getPreset } from './presets.js';
 import { loadAssets, applyEnvironment } from './assets.js';
-import './effects.js'; // placeholder for later phases (no-op in Phase 0A)
+import './effects.js'; // no-op placeholder for later phases
 
 // The loading overlay is static HTML so it can paint before any game work.
 // Wait for that paint so scene construction does not block the first frame.
@@ -31,12 +28,11 @@ const nextPaint = () => new Promise((resolve) => {
 });
 await nextPaint();
 
-// ------------------------------- Setup --------------------------------------
 const {
   renderer, scene, camera, sun, updateShadow, applyRendererQuality, updateSky,
 } = createScene(document.getElementById('game-container'));
 
-// Phase 2: load the local CC0 HDRI + PBR textures before materials are built.
+// Load local CC0 HDRI and PBR textures before materials are built.
 const assets = await loadAssets(renderer, {
   onProgress: (p) => {
     setLoadingStatus(`Loading assets ${Math.round(p * 100)}%`);
@@ -61,7 +57,6 @@ const race = raceCtl.race;
 let gameReady = false;
 const input = createInput({ onEnter: () => { if (gameReady) raceCtl.onEnterPressed(); } });
 
-// --------------------------- Phase 0B: dressing ------------------------------
 const params = new URLSearchParams(window.location.search);
 const initialPreset = getPreset((params.get('preset') || DEFAULT_PRESET).toLowerCase());
 const dressing = createDressing({ scene, track, preset: initialPreset });
@@ -71,7 +66,6 @@ const ENV_DEFAULT_INTENSITY = 0.22;
 const envMaterialCount = applyEnvironment(scene, assets.envMap, ENV_DEFAULT_INTENSITY);
 let currentPreset = initialPreset;
 
-// ------------------------- Presets + FPS counter -----------------------------
 const perf = {
   fps: 0,            // smoothed FPS shown in the HUD chip
   windowFps: 0,      // FPS of the last completed sampling window
@@ -118,7 +112,7 @@ function applyPreset(id, { silent = false } = {}) {
   dressing.applyPreset(p);
   ui.setPresetUI(p);
   perf.reset();
-  if (!silent) ui.showToast(`Graphics: ${p.label} — ${p.blurb}`);
+  if (!silent) ui.showToast(`Graphics: ${p.label}. ${p.blurb}`);
   return p;
 }
 
@@ -145,7 +139,6 @@ const ZERO_INPUT = { steerTarget: 0, throttle: false, brake: false };
 // during normal play.
 let freeCam = null;
 
-// ----------------------------- Debug/test hook ------------------------------
 // Only exposed with ?debug (used by tools/measure.cjs). Inert otherwise.
 if (params.has('debug')) {
   window.__game = {
@@ -177,7 +170,6 @@ if (params.has('debug')) {
       sun: sun.position.toArray(),
       target: sun.target.position.toArray(),
     }),
-    // ---- Phase 0B debug helpers (no effect on gameplay) ----
     getPreset: () => currentPreset.id,
     getPresets: () => Object.fromEntries(PRESET_ORDER.map((k) => [k, { ...PRESETS[k] }])),
     setPreset: (id) => {
@@ -195,7 +187,6 @@ if (params.has('debug')) {
       chipPreset: document.getElementById('fps-preset') ? document.getElementById('fps-preset').textContent : null,
     }),
     resetPerf: () => perf.reset(),
-    // ---- Phase 1 debug helpers (visual verification only) ----
     placeCarAtSample: (sample, lateral = 0, yawOffset = 0) => {
       const N = track.TRACK_SAMPLES;
       const i = ((Math.round(sample) % N) + N) % N;
@@ -256,7 +247,6 @@ if (params.has('debug')) {
       blobShadow: car.blobShadow.visible,
     }),
     getSignage: () => dressing.signage.placements,
-    // ---- Phase 2 debug helper (asset provenance / load stats) ----
     getAssetsInfo: () => ({
       ...assets.stats,
       environmentAttached: !!scene.environment,
@@ -266,9 +256,7 @@ if (params.has('debug')) {
   };
 }
 
-// --------------------------- Frame helpers -----------------------------------
-// Mirrors the original updatePhysics() tail: read input only while racing,
-// step physics, then reflect the state onto the car mesh + wheels.
+// Read input only while racing, then step physics and sync the car mesh.
 function stepSimulation(dt) {
   const rawInput = race.state === 'racing' ? input.readRawInput() : ZERO_INPUT;
   const info = physics.updatePhysics(dt, rawInput);
@@ -276,8 +264,7 @@ function stepSimulation(dt) {
   return info;
 }
 
-// One fixed-step slice of the racing state: race clock, physics, checkpoint
-// and lap logic. Shared by the main loop and the ?debug test driver.
+// Shared by the main loop and the ?debug test driver.
 function stepRacing(dt) {
   race.raceTime += dt;
   const info = stepSimulation(dt);
@@ -296,7 +283,6 @@ function refreshHud() {
   });
 }
 
-// ============================ Main loop =====================================
 const clock = new THREE.Clock();
 
 function animate() {
@@ -315,8 +301,7 @@ function animate() {
     if (race.countdownTimer > 0.2) {
       ui.setCountdownText(`${Math.max(n, 1)}`);
     } else {
-      // GO! — the race starts immediately, but the overlay lingers briefly.
-      // Its hide-timer runs in the racing branch (see below).
+      // Start racing immediately; the racing branch hides GO! shortly after.
       ui.setCountdownText('GO!');
       race.state = 'racing';
       race.goTimer = dt;
@@ -325,7 +310,6 @@ function animate() {
     if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   } else if (race.state === 'racing') {
-    // Finish showing "GO!" shortly after the race starts.
     if (race.goTimer > 0) {
       race.goTimer += dt;
       if (race.goTimer > 0.7) {

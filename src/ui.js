@@ -1,5 +1,4 @@
-// DOM HUD + overlays. Text formats and show/hide rules match v1 (Phase 0A).
-// Phase 0B adds the FPS chip, graphics-preset buttons and a transient toast.
+// DOM HUD and overlays. Text formats and show/hide rules match v1.
 
 export function formatTime(t) {
   if (t === null || t === undefined) return '--:--.---';
@@ -45,7 +44,6 @@ export function createUI() {
     if (visible) visible.classList.remove('hidden');
   }
 
-  // Entering the countdown from the menu or the finished screen.
   function showCountdown() {
     showOnly(countdownEl);
     hudEl.classList.remove('hidden');
@@ -55,7 +53,6 @@ export function createUI() {
     countNumEl.textContent = text;
   }
 
-  // "GO!" overlay lingers briefly after the race has started.
   function hideCountdown() {
     countdownEl.classList.add('hidden');
   }
@@ -72,14 +69,13 @@ export function createUI() {
     hudBestEl.textContent = `Best ${formatTime(bestLap)}`;
     hudSpeedEl.textContent = `${Math.round(Math.abs(speedUnits) * 3.6)}`;
     if (offTrack) {
-      hudMsgEl.textContent = 'OFF TRACK — SLOW DOWN';
+      hudMsgEl.textContent = 'OFF TRACK: SLOW DOWN';
       hudMsgEl.classList.remove('hidden');
     } else {
       hudMsgEl.classList.add('hidden');
     }
   }
 
-  // ------------------------- Phase 0B HUD helpers --------------------------
   function setFps(fps) {
     const text = Number.isFinite(fps) ? String(Math.round(fps)) : '--';
     if (text !== lastFpsText) {

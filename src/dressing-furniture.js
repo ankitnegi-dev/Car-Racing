@@ -64,7 +64,6 @@ export function buildFurnitureDressing({ scene, track, preset }) {
     lightsByPreset: {}, poolsByPreset: {}, dynamicLights: 4,
   };
 
-  // ============================== guardrails =================================
   {
     const railGeo = new THREE.BoxGeometry(0.13, 0.36, 2 * spacing + 0.25);
     const railMat = new THREE.MeshStandardMaterial({ color: 0x8b95a5, roughness: 0.38, metalness: 0.62 });
@@ -116,7 +115,6 @@ export function buildFurnitureDressing({ scene, track, preset }) {
     stats.railPosts = postPts.length;
   }
 
-  // ====================== corner concrete blocks + tire stacks ================
   {
     const blockGeo = new THREE.BoxGeometry(0.62, 1.04, 3.15);
     const redMat = new THREE.MeshStandardMaterial({ color: 0xb7353b, roughness: 0.72 });
@@ -184,7 +182,6 @@ export function buildFurnitureDressing({ scene, track, preset }) {
     group.add(tyreMesh);
   }
 
-  // ============================== pit wall panels =============================
   // Continuous low sponsor wall between the pit apron and the track (replaces
   // the guardrail on the pit straight's north side).
   {
@@ -231,7 +228,6 @@ export function buildFurnitureDressing({ scene, track, preset }) {
     group.add(mesh, caps);
   }
 
-  // =============================== streetlights ==============================
   const candidates = [];
   const inTunnel = (sample) => {
     const j = wrap(sample);
@@ -310,7 +306,6 @@ export function buildFurnitureDressing({ scene, track, preset }) {
     poolMesh.setMatrixAt(index, dummy.matrix);
   }
 
-  // =========================== dynamic point lights ==========================
   const dynamicLights = [
     { name: 'start', pos: [-15, 9.2, 235], color: 0xffd6a0, intensity: 170, distance: 82 },
     { name: 'tunnel', pos: [-238.8, 6.6, 235], color: 0xffd2a0, intensity: 190, distance: 78 },

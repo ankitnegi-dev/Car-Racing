@@ -1,4 +1,4 @@
-// Chase camera (frame-rate independent smoothing) + orbiting menu camera.
+// Chase camera with frame-rate independent smoothing, plus the menu orbit camera.
 
 import * as THREE from 'three';
 

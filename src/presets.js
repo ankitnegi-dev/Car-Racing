@@ -1,6 +1,5 @@
-// Graphics presets (Phase 0B dressing).
-// One scene graph; presets scale instanced density, detail LODs, shadows,
-// dynamic lights and resolution. Gameplay/race logic never depends on these.
+// Graphics presets for one scene graph: scale instanced density, LODs, shadows,
+// dynamic lights and resolution. Gameplay and race logic never depend on these.
 
 export const PRESET_ORDER = ['low', 'medium', 'high'];
 export const DEFAULT_PRESET = 'medium';
@@ -21,7 +20,7 @@ export const PRESETS = {
     buildingLod: 240,
     heroCrowns: false,
     grandstandLod: 150,
-    streetlightStride: 4, // candidates are 11 samples apart -> 44 samples (~84 u)
+    streetlightStride: 4, // every 4th candidate, about 84 u apart
     poolEvery: 2,
     dynamicLights: 0,
     mountainSegments: 64,
@@ -43,7 +42,7 @@ export const PRESETS = {
     buildingLod: 380,
     heroCrowns: true,
     grandstandLod: 260,
-    streetlightStride: 3, // 33 samples (~63 u)
+    streetlightStride: 3, // every 3rd candidate, about 63 u apart
     poolEvery: 1,
     dynamicLights: 2,
     mountainSegments: 88,
@@ -65,7 +64,7 @@ export const PRESETS = {
     buildingLod: 560,
     heroCrowns: true,
     grandstandLod: 360,
-    streetlightStride: 2, // 22 samples (~42 u)
+    streetlightStride: 2, // every 2nd candidate, about 42 u apart
     poolEvery: 1,
     dynamicLights: 3,
     mountainSegments: 112,

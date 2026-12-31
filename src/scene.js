@@ -1,7 +1,5 @@
-// Renderer, dusk sky dome, lights, fog and ground (Phase 0B).
-// The sky/lighting establish the approved "dusk into night" mood. Heavier
-// post-processing (bloom, ACES, height fog, rain) is intentionally left for the
-// later approved phases.
+// Renderer, dusk sky dome, lights, fog and ground. Heavier post-processing
+// (bloom, ACES, height fog, rain) is left for later phases.
 
 import * as THREE from 'three';
 
@@ -41,7 +39,7 @@ function makeGroundTexture() {
 }
 
 export function createScene(container) {
-  // ============================ Renderer / scene ===========================
+  // Renderer and scene
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -57,7 +55,7 @@ export function createScene(container) {
   const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.3, 6000);
   camera.position.set(0, 60, 120);
 
-  // ============================== Dusk sky dome ==============================
+  // Dusk sky dome
   const skyUniforms = {
     uZenith: { value: new THREE.Color(0x050817) },
     uUpper: { value: new THREE.Color(0x12183f) },
@@ -145,7 +143,7 @@ export function createScene(container) {
     scene.add(sky);
   }
 
-  // ============================ Sun + ambient ================================
+  // Sun and ambient
   const sun = new THREE.DirectionalLight(0xffb27a, 2.35);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -180,7 +178,7 @@ export function createScene(container) {
   }
   updateShadow(new THREE.Vector3());
 
-  // ================================= Ground ==================================
+  // Ground
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(6000, 6000),
     new THREE.MeshStandardMaterial({ map: makeGroundTexture(), roughness: 1, metalness: 0 })
@@ -190,7 +188,7 @@ export function createScene(container) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // ============================ Quality controls =============================
+  // Quality controls
   function applyRendererQuality(preset) {
     const dpr = window.devicePixelRatio || 1;
     const ratio = Math.max(0.6, Math.min(dpr, preset.pixelRatioCap) * preset.renderScale);

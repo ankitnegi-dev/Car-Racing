@@ -62,7 +62,6 @@ const CORNER_ARROWS = [
   { name: 'Bottom-left', dir: 'left', side: 1, samples: [1065, 1076, 1087, 1098] },
 ];
 
-// --------------------------------- helpers ---------------------------------
 const FONT = "'Segoe UI', Arial, sans-serif";
 const SERIF = "Georgia, 'Times New Roman', serif";
 
@@ -358,7 +357,6 @@ function drawGantryBannerTexture() {
   });
 }
 
-// ============================== main builder ===============================
 export function createSignage(scene, track) {
   const group = new THREE.Group();
   group.name = 'signage';
@@ -381,7 +379,6 @@ export function createSignage(scene, track) {
     return new THREE.Vector3(p.x - t.z * lateral, y, p.z + t.x * lateral);
   };
 
-  // ---------------------------- textures/materials ----------------------------
   const textures = {};
   for (const b of BILLBOARD_BRANDS) textures['billboard_' + b.key] = drawBillboardTexture(b.key);
   for (const d of BRAKE_DISTANCES) textures['brake_' + d] = drawBrakeTexture(d);
@@ -410,7 +407,7 @@ export function createSignage(scene, track) {
   const postMat = new THREE.MeshStandardMaterial({ color: 0x3a414c, roughness: 0.6, metalness: 0.55 });
 
   // All sign faces are queued first, then batched into instanced meshes.
-  const boardGroups = new Map(); // key -> { material, items: [] }
+  const boardGroups = new Map(); // board key to { material, items }
   const backings = []; // { x,y,z, w,h,yaw,depth }
   const posts = []; // { x,z, top, sx, sz }
   const lightingBars = []; // billboard downlight strips
@@ -436,7 +433,6 @@ export function createSignage(scene, track) {
     }
   }
 
-  // ------------------------------ braking boards ------------------------------
   for (const def of BRAKE_BOARDS) {
     for (const dist of BRAKE_DISTANCES) {
       const sample = wrap(def.entry - dist / sampleSpacing);
@@ -453,7 +449,6 @@ export function createSignage(scene, track) {
     }
   }
 
-  // ------------------------- corner arrows (chevrons) -------------------------
   for (const c of CORNER_ARROWS) {
     for (const sample of c.samples) {
       const f = frameAt(sample);
@@ -469,7 +464,6 @@ export function createSignage(scene, track) {
     }
   }
 
-  // -------------------------------- billboards --------------------------------
   const billboardSites = [];
   for (const b of BILLBOARD_LAYOUT) {
     const f = frameAt(b.sample);
@@ -500,7 +494,6 @@ export function createSignage(scene, track) {
     });
   }
 
-  // ----------------------- one-off boards (instanced too) ---------------------
   {
     const f = frameAt(457);
     const yaw = Math.atan2(-f.t.x, -f.t.z);
@@ -518,7 +511,6 @@ export function createSignage(scene, track) {
     stats.oneOffBoards++;
   }
 
-  // ------------------------------- batch construction -------------------------
   const planeGeo = new THREE.PlaneGeometry(1, 1);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
@@ -591,7 +583,6 @@ export function createSignage(scene, track) {
     group.add(mesh);
   }
 
-  // --------------------- start gantry banner + start lights -------------------
   {
     const f = frameAt(0);
     const p = f.p;

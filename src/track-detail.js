@@ -1,16 +1,9 @@
-// Track surface + start-gantry visuals (procedural + Phase 2 CC0 PBR maps).
-//
-// Replaces the placeholder road/curb ribbons and two gantry posts from
-// Phase 0A while keeping every gameplay-facing value in track.js untouched:
-// the road stays 16 u wide (halfW = 8), the curb footprint stays 1.5 u outside
-// each road edge, the road surface stays at ROAD_Y = 0.04, and the start line
-// stays centred on sample 0. The gantry frame is built around the existing
-// signage banner (width 18.4, y 7.2, +-0.34 offset) and five light pods
-// (y 6.55) so nothing from signage.js has to move.
-//
-// Phase 2: the road uses Poly Haven's CC0 "asphalt_pit_lane" diffuse/normal/ARM
-// maps (with lane markings composited over the diffuse), the gantry truss uses
-// "blue_metal_plate" and the plinths "concrete_floor_worn_001" (see assets.js).
+// Track surface and gantry visuals. Gameplay values stay in track.js: road
+// 16 u wide (halfW = 8), curb footprint 1.5 u outside each edge, surface at
+// ROAD_Y = 0.04, start line centred on sample 0. The gantry fits around the
+// existing signage banner and five light pods. Phase 2 maps the road with
+// asphalt_pit_lane, the truss with blue_metal_plate and the plinths with
+// concrete_floor_worn_001 (see assets.js).
 
 import * as THREE from 'three';
 import { mulberry32 } from './dressing-utils.js';
@@ -20,10 +13,9 @@ export const CURB_WIDTH = 1.5;
 const GROUND_Y = -0.25;
 const ROAD_TILES = 450;
 const CURB_TILES = 650;
-const ROAD_PBR_COLS = 4;      // 4 u square PBR tile across the 16 u road
-const ROAD_PBR_TILE = 4;      // world size of one PBR repeat (u)
+const ROAD_PBR_COLS = 4;
+const ROAD_PBR_TILE = 4;
 
-// ------------------------------ textures ------------------------------------
 function seededCanvas(w, h, draw, { repeat = false, srgb = true, anisotropy = 8 } = {}) {
   const cv = document.createElement('canvas');
   cv.width = w;
@@ -46,7 +38,7 @@ function makeRoadColorTexture(asphaltMap, tileLen, aniso = 8) {
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
-  const tile = W / ROAD_PBR_COLS; // 256 px = 4 world units
+  const tile = W / ROAD_PBR_COLS;
   for (let row = 0; row * tile < H; row++) {
     for (let col = 0; col < ROAD_PBR_COLS; col++) {
       g.drawImage(asphaltMap.image, col * tile, row * tile, tile, tile);
@@ -81,7 +73,7 @@ function makeRoadColorTexture(asphaltMap, tileLen, aniso = 8) {
     g.fillRect(cx - 78, 0, 156, 512);
   }
 
-  // Crisp white edge lines with a little wear.
+  // White edge lines with a little wear.
   const lineW = 9;
   for (const x0 of [8, 512 - 8 - lineW]) {
     g.fillStyle = 'rgba(238,238,232,0.95)';
@@ -116,7 +108,6 @@ function makeRoadColorTexture(asphaltMap, tileLen, aniso = 8) {
 function makeCurbTexture() {
   const rnd = mulberry32(0xc0b0c5);
   return seededCanvas(64, 128, (g, w, h) => {
-    // Alternating blocks along v: white top half, red bottom half.
     g.fillStyle = '#e9e6dd';
     g.fillRect(0, 0, w, h / 2);
     g.fillStyle = '#c2212a';
@@ -127,7 +118,7 @@ function makeCurbTexture() {
       const ww = 1 + rnd() * 4, hh = 1 + rnd() * 7;
       g.fillRect(rnd() * w, rnd() * h, ww, hh);
     }
-    // Darker outer edge (u -> 1) and a soft shadow at the road-edge join.
+    // Darker outer edge (u toward 1) and a soft shadow at the road-edge join.
     const out = g.createLinearGradient(0, 0, w, 0);
     out.addColorStop(0, 'rgba(0,0,0,0.34)');
     out.addColorStop(0.12, 'rgba(0,0,0,0.06)');
@@ -135,7 +126,6 @@ function makeCurbTexture() {
     out.addColorStop(1, 'rgba(0,0,0,0.30)');
     g.fillStyle = out;
     g.fillRect(0, 0, w, h);
-    // Block joints.
     g.fillStyle = 'rgba(16,17,20,0.42)';
     g.fillRect(0, 0, w, 2);
     g.fillRect(0, h / 2 - 1, w, 2);
@@ -177,7 +167,6 @@ function makeHazardTexture() {
   }, { repeat: true });
 }
 
-// --------------------------- geometry helpers --------------------------------
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 const _up = new THREE.Vector3(0, 1, 0);
 const _dir = new THREE.Vector3();
@@ -244,7 +233,6 @@ function mergedMesh(list, material, name) {
   return mesh;
 }
 
-// ------------------------------ main builder ---------------------------------
 export function createTrackDetail(scene, {
   centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
   textures, length,
@@ -259,9 +247,8 @@ export function createTrackDetail(scene, {
 
   const countTris = (geo) => (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
 
-  // ------------------------------- road --------------------------------------
-  // CC0 asphalt maps: composite albedo with lane markings + tiled normal/ARM
-  // (AO / roughness / metalness) maps at 4 u per repeat.
+  // Asphalt maps: composite albedo with lane markings, plus tiled normal/ARM
+  // (AO, roughness, metalness) maps at 4 u per repeat.
   const roadTileLen = length / ROAD_TILES;
   const roadSet = textures.asphalt;
   const roadColor = makeRoadColorTexture(roadSet.map, roadTileLen, roadSet.map.anisotropy || 8);
@@ -306,9 +293,8 @@ export function createTrackDetail(scene, {
     stats.meshes++;
   }
 
-  // ------------------------------ 3D kerbs -----------------------------------
-  // Raised profile across the same 1.5 u footprint as the Phase 0A curbs.
-  // Profile: distance outward from the road edge (0..1.5) + height.
+  // Raised profile across the same 1.5 u curb footprint as Phase 0A.
+  // Profile: distance outward from the road edge (0..1.5) and height.
   const curbMat = new THREE.MeshStandardMaterial({
     map: makeCurbTexture(), roughness: 0.84, metalness: 0.02,
   });
@@ -350,7 +336,6 @@ export function createTrackDetail(scene, {
   buildKerb(1);
   buildKerb(-1);
 
-  // --------------------------- start/finish line ------------------------------
   {
     const checker = makeCheckerTexture();
     const t0 = tangentSamples[0];
@@ -370,9 +355,8 @@ export function createTrackDetail(scene, {
     stats.meshes++;
   }
 
-  // ----------------------------- start gantry ---------------------------------
   // Box-truss gantry built around signage.js: banner (18.4 x 1.08 at y 7.2,
-  // +-0.34 along the track), 5 light pods (y 6.55, along -0.55 toward grid).
+  // +-0.34 along the track) and 5 light pods (y 6.55, along -0.55 toward grid).
   {
     const p0 = centerSamples[0];
     const t0 = tangentSamples[0];
@@ -399,11 +383,9 @@ export function createTrackDetail(scene, {
       const L = side * COL_LAT;
       const c = COL_HALF;
       const corners = [[-c, -c], [c, -c], [c, c], [-c, c]];
-      // 4 vertical chords.
       for (const [dl, da] of corners) {
         pushBeam(steel, W(L + dl, COL_BASE, da), W(L + dl, COL_TOP, da), 0.075, 0.075);
       }
-      // Lacing frames + zig-zag diagonals up the column.
       const levels = [0.6, 1.5, 2.4, 3.3, 4.2, 5.1, 6.0, 6.9, 7.75, 8.25];
       for (let k = 0; k < levels.length; k++) {
         const y = levels[k];
@@ -414,27 +396,22 @@ export function createTrackDetail(scene, {
         if (k < levels.length - 1) {
           const y2 = levels[k + 1];
           const flip = k % 2 === 0 ? 1 : -1;
-          // Front/back faces (along = +-c).
           for (const a of [-c, c]) {
             pushBeam(steel, W(L - c * flip, y, a), W(L + c * flip, y2, a), 0.045, 0.045);
           }
-          // Side faces (lat = +-c).
           for (const dl of [-c, c]) {
             pushBeam(steel, W(L + dl, y, -c * flip), W(L + dl, y2, c * flip), 0.045, 0.045);
           }
         }
       }
-      // Base plinth + hazard sleeve + top cap plate.
       pushBoxAt(concrete, W(L, 0.06, 0).x, 0.06, W(L, 0.06, 0).z, 1.56, 0.62, 1.56);
       pushBoxAt(hazard, W(L, 0.43, 0).x, 0.43, W(L, 0.43, 0).z, 1.38, 0.22, 1.38);
       pushBoxAt(steel, W(L, 0.44, 0).x, 0.44, W(L, 0.44, 0).z, 0.86, 0.05, 0.86);
       pushBoxAt(steel, W(L, COL_TOP + 0.03, 0).x, COL_TOP + 0.03, W(L, COL_TOP + 0.03, 0).z, 0.84, 0.06, 0.84);
-      // Beacon on top of each column.
       const bp = W(L, COL_TOP + 0.16, 0);
       beacons.push({ x: bp.x, y: bp.y, z: bp.z });
     }
 
-    // Top crossbeam: 4 chords + lacing + zig-zag diagonals.
     const beamLat = COL_LAT + COL_HALF + 0.01;
     for (const dy of [-BEAM_HALF, BEAM_HALF]) {
       for (const da of [-BEAM_HALF, BEAM_HALF]) {
@@ -498,7 +475,6 @@ export function createTrackDetail(scene, {
     stats.gantry = countTris(trussMesh.geometry) + countTris(plinthMesh.geometry) + countTris(hazardMesh.geometry);
     stats.meshes += 3;
 
-    // Two emissive beacons (one merged pair via InstancedMesh).
     const beaconGeo = new THREE.SphereGeometry(0.11, 10, 8);
     const beaconMesh = new THREE.InstancedMesh(beaconGeo, beaconMat, beacons.length);
     const dummy = new THREE.Object3D();

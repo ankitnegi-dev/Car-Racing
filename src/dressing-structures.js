@@ -30,7 +30,7 @@ function frameMid(track, s0, s1) {
 
 function makeTunnelLinerTexture() {
   return canvasTexture(512, 256, (g, w, h) => {
-    // Vertical wall liner in pre-tiled bands (v: 0 bottom -> 1 top).
+    // Vertical wall liner in pre-tiled bands, bottom (v = 0) to top (v = 1).
     const grad = g.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#2b303c');
     grad.addColorStop(0.5, '#343b49');
@@ -94,7 +94,6 @@ export function buildStructures({ scene, track }) {
   const wallMat = coloredMaterial({ roughness: 0.9, metalness: 0.04 });
   const concrete = 0x4a5160, concreteDark = 0x2c323e, steel = 0x2a303c, steelLight = 0x69717f;
 
-  // ================================== BRIDGE ==================================
   {
     const bf = frameMid(track, BRIDGE_START, BRIDGE_END);
     const L = bf.chord + 5; // slight overhang past the abutments
@@ -113,7 +112,7 @@ export function buildStructures({ scene, track }) {
       addBox(parts, 1.05, 1.45, L, sx * 19.4, 0.25, 0, concrete);
       addBox(parts, 1.25, 0.22, L, sx * 19.4, 1.02, 0, 0x7a8292);
     }
-    // Abutment blocks at both ends — kept below road/ground level so nothing
+    // Abutment blocks at both ends stay below road and ground level so nothing
     // protrudes across the racing surface.
     for (const sz of [-1, 1]) {
       addBox(parts, 42.5, 2.6, 4.2, 0, -1.55, sz * (L / 2 + 0.6), concreteDark);
@@ -191,7 +190,6 @@ export function buildStructures({ scene, track }) {
     bridge.add(lamps);
   }
 
-  // ================================== TUNNEL ==================================
   const tunnelParts = { fixturesCeil: null, fixturesWall: [] };
   {
     const tf = frameMid(track, TUNNEL_START, TUNNEL_END);
@@ -277,7 +275,6 @@ export function buildStructures({ scene, track }) {
       tunnel.add(sign);
     }
 
-    // ---- interior lights ----
     // Ceiling fixtures: one warm bar every ~11 u on the centreline.
     const ceilFixtureMat = new THREE.MeshStandardMaterial({
       color: 0xfff0cf, emissive: 0xffdca0, emissiveIntensity: 4.6, roughness: 0.4,

@@ -1,8 +1,8 @@
 'use strict';
 
 // Measures gameplay behaviour in a real browser (headless Chromium, GPU WebGL).
-//   node tools/measure.cjs baseline   -> tools/baseline-handling.json (from tag v1-baseline)
-//   node tools/measure.cjs new        -> .tmp/new-handling.json
+//   node tools/measure.cjs baseline   writes tools/baseline-handling.json (from tag v1-baseline)
+//   node tools/measure.cjs new        writes .tmp/new-handling.json
 //   node tools/measure.cjs compare
 //
 // Three suites per target:
@@ -30,11 +30,9 @@ const OUT_FILES = {
   new: path.join(ROOT, '.tmp', 'new-handling.json'),
 };
 
-// ============================================================================
-// Deterministic physics suite — runs inside the page, fixed dt = 1/60.
-// Uses only window.__game (car state, keys, step(dt), track) so it runs
+// Deterministic physics suite. Runs inside the page with fixed dt = 1/60 and
+// uses only window.__game (car state, keys, step(dt), track), so it runs
 // identically against the instrumented baseline and the refactored modules.
-// ============================================================================
 function pageDeterministic() {
   const g = window.__game;
   const dt = 1 / 60;
@@ -73,7 +71,7 @@ function pageDeterministic() {
   }
   const hit = (t, list) => list.some((x) => Math.abs(t - x) < dt / 2);
 
-  // ---------- A1: full throttle from standstill (kept on-road) ----------
+  // A1: full throttle from standstill (kept on-road)
   reset(0, 0);
   keys.arrowup = true;
   const accel = { speedAt: {}, maxSpeed: 0, tTo95: null, tTo99: null, tToMax: null };
@@ -91,7 +89,7 @@ function pageDeterministic() {
   }
   accel.maxSpeed = r(accel.maxSpeed);
 
-  // ---------- A2: brake from top speed, hold brake into reverse ----------
+  // A2: brake from top speed, hold brake into reverse
   reset(55, 0);
   keys.arrowdown = true;
   const brake = { speedAt: {}, tToZero: null, tToReverseMax: null, minSpeed: 0 };
@@ -108,7 +106,7 @@ function pageDeterministic() {
   }
   brake.minSpeed = r(brake.minSpeed);
 
-  // ---------- A3: coast from top speed (no input) ----------
+  // A3: coast from top speed (no input)
   reset(55, 0);
   const coast = { speedAt: {}, tToStop: null };
   for (let i = 1; i <= 1200; i++) {
@@ -121,7 +119,7 @@ function pageDeterministic() {
     }
   }
 
-  // ---------- A4: reverse from standstill (hold brake) ----------
+  // A4: reverse from standstill (hold brake)
   reset(0, 0);
   keys.arrowdown = true;
   const reverse = { speedAt: {}, minSpeed: 0, tToReverseMax: null };
@@ -137,7 +135,7 @@ function pageDeterministic() {
   }
   reverse.minSpeed = r(reverse.minSpeed);
 
-  // ---------- B1: steering ease-in / ease-out at fixed 30 u/s ----------
+  // B1: steering ease-in / ease-out at fixed 30 u/s
   reset(30, 0);
   const easeIn = [];
   for (let i = 1; i <= 30; i++) {
@@ -171,7 +169,7 @@ function pageDeterministic() {
     yawRateFullLock: r(pickIn(30).dyaw / dt),
   };
 
-  // ---------- B2: turn rate vs speed (steer pinned at full lock) ----------
+  // B2: turn rate vs speed (steer pinned at full lock)
   const SPEEDS = [0, 2, 5, 10, 20, 30, 40, 50, 55, -3, -6, -12];
   const DIRS = [['left', 'arrowleft', 1], ['right', 'arrowright', -1]];
   const turnRates = [];
@@ -207,7 +205,7 @@ function pageDeterministic() {
     }
   }
 
-  // ---------- B3: lateral clamp at the edge of the corridor ----------
+  // B3: lateral clamp at the edge of the corridor
   reset(0, 0);
   placeLateral(20, 10);
   const clampStart = { dist: r(track.nearestTrackInfo(car.pos.x, car.pos.z).dist, 4), speed: r(car.speed) };
@@ -219,7 +217,7 @@ function pageDeterministic() {
     endSpeed: r(car.speed),
   };
 
-  // ---------- B4: off-track speed cap (pinned 10 units from centerline = 3 past road edge) ----------
+  // B4: off-track speed cap (pinned 10 units from centerline = 3 past road edge)
   reset(0, 55);
   placeLateral(10, 55);
   keys.arrowup = true;
@@ -235,7 +233,7 @@ function pageDeterministic() {
   }
   offTrack.finalSpeed = r(car.speed);
 
-  // ---------- B5: nearest-sample lookup, cyclic distance, track meta ----------
+  // B5: nearest-sample lookup, cyclic distance, track meta
   reset(0, 0);
   const near = track.nearestTrackInfo(center.x, center.z);
   const nearest = {
@@ -278,10 +276,8 @@ function pageDeterministic() {
   };
 }
 
-// ============================================================================
-// Logic suite part 1 — in-page, atomic reads: menu -> countdown -> GO ->
-// off-track HUD -> out-of-order checkpoints -> 3 laps -> finished.
-// ============================================================================
+// Logic suite part 1. Runs in-page with atomic reads: menu, countdown, GO,
+// off-track HUD, out-of-order checkpoints, 3 laps, finished.
 function pageLogicPart1() {
   return (async () => {
     const g = window.__game;
@@ -323,7 +319,7 @@ function pageLogicPart1() {
     };
     const out = {};
 
-    // ---- initial menu ----
+    // initial menu
     {
       const r = race();
       out.initial = {
@@ -341,7 +337,7 @@ function pageLogicPart1() {
       if (key !== last) { last = key; samples.push({ t: performance.now(), state: r.state, text: n }); }
     }, 8);
 
-    // ---- Enter -> countdown ----
+    // Enter to countdown
     press('Enter');
     await wait(150);
     {
@@ -349,7 +345,7 @@ function pageLogicPart1() {
       out.afterEnter = { state: r.state, currentLap: r.currentLap, nextCheckpoint: r.nextCheckpoint, raceTimeZero: r.raceTime === 0, dom: domCore() };
     }
 
-    // ---- throttle held during countdown must do nothing ----
+    // throttle held during countdown must do nothing
     hold('ArrowUp', true);
     await wait(650);
     {
@@ -361,7 +357,7 @@ function pageLogicPart1() {
       };
     }
 
-    // ---- GO: the same held throttle now applies ----
+    // GO: the same held throttle now applies
     while (race().state !== 'racing') await wait(4);
     await wait(250);
     {
@@ -382,12 +378,12 @@ function pageLogicPart1() {
       goDelayMsInfo: firstCd && firstRace ? Math.round(firstRace.t - firstCd.t) : null,
     };
 
-    // ---- clean slate for checkpoint tests ----
+    // clean slate for checkpoint tests
     g.resetRace();
     g.setState('racing');
     await frames(3);
 
-    // ---- off-track HUD warning ----
+    // off-track HUD warning
     teleport(0);
     {
       const c = g.car, t = g.track;
@@ -410,7 +406,7 @@ function pageLogicPart1() {
     const cp = Array.from(g.track.checkpointIndices);
     out.checkpointIndices = cp;
 
-    // ---- out-of-order checkpoints are rejected ----
+    // out-of-order checkpoints are rejected
     teleport(cp[2]);
     await frames(4);
     {
@@ -440,7 +436,7 @@ function pageLogicPart1() {
       return seq;
     }
 
-    // ---- lap 1 ----
+    // lap 1
     const seq1 = await driveLap(3);
     const r1 = race(), d1 = domCore();
     const lap1Times = { last: r1.lastLapTime, best: r1.bestLap, raceTime: r1.raceTime, lapStart: r1.lapStart };
@@ -455,7 +451,7 @@ function pageLogicPart1() {
       },
     };
 
-    // ---- lap 2 ----
+    // lap 2
     const seq2 = await driveLap(3);
     const r2 = race();
     out.lap2 = {
@@ -467,7 +463,7 @@ function pageLogicPart1() {
       },
     };
 
-    // ---- lap 3 -> finished ----
+    // lap 3 to finished
     const seq3 = await driveLap(3);
     const r3 = race(), d3 = domCore(), full3 = domFull();
     out.lap3Finished = {
@@ -487,7 +483,7 @@ function pageLogicPart1() {
   })();
 }
 
-// Logic suite part 2 — finished state (frozen timer, ignored input) and Enter -> restart.
+// Logic suite part 2: finished state (frozen timer, ignored input) and Enter to restart.
 function pageLogicPart2() {
   return (async () => {
     const g = window.__game;
@@ -550,9 +546,7 @@ async function runLogicTest(browser, url) {
   return out;
 }
 
-// ============================================================================
-// Live suite — real Playwright keyboard events on the normal RAF loop.
-// ============================================================================
+// Live suite: real Playwright keyboard events on the normal RAF loop.
 async function runLiveTest(browser, url) {
   const { context, page, logs } = await harness.newGamePage(browser, url);
   const out = {};
@@ -598,7 +592,7 @@ async function runLiveTest(browser, url) {
   await page.keyboard.up('ArrowUp');
   await page.waitForTimeout(100);
 
-  // --- live steering (real key events) ---
+  // live steering (real key events)
   async function teleportStartSpeed(speed, phase) {
     await page.evaluate(([s, ph]) => {
       window.__testPhase = ph;
@@ -678,9 +672,7 @@ async function runLiveTest(browser, url) {
   return out;
 }
 
-// ============================================================================
 // Main
-// ============================================================================
 async function runTarget() {
   const srv = await harness.startServer();
   const finalUrl = target === 'baseline' ? `${srv.url}/__baseline/index.html` : `${srv.url}/index.html?debug`;
@@ -724,9 +716,7 @@ async function runTarget() {
   return result;
 }
 
-// ============================================================================
 // Compare
-// ============================================================================
 function compareValues(a, b, p, diffs, { tol = 1e-9 } = {}) {
   if (a === b) return;
   if (typeof a === 'number' && typeof b === 'number') {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Car Racing — Time Trial</title>
+  <title>3D Car Racing: Time Trial</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <style>
     * {
@@ -30,7 +30,7 @@
       display: block;
     }
 
-    /* ---------- HUD ---------- */
+    /* HUD */
     #hud {
       position: absolute;
       top: 12px;
@@ -82,7 +82,7 @@
       z-index: 5;
     }
 
-    /* ---------- Overlays (menu / countdown / finished) ---------- */
+    /* Menu, countdown and finished overlays */
     .overlay {
       position: absolute;
       inset: 0;
@@ -179,7 +179,7 @@
       text-shadow: 0 6px 30px rgba(0, 0, 0, 0.8);
     }
 
-    /* ---------- Phase 0B: preset selector, FPS chip, toast ---------- */
+    /* Preset selector, FPS chip and toast */
     .preset-row {
       margin-top: 20px;
       display: flex;
@@ -301,7 +301,7 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- HUD (visible while countdown / racing / finished) -->
+  <!-- HUD (countdown, racing and finished states) -->
   <div id="hud" class="hidden">
     <div class="hud-chip" id="hud-lap">Lap 1 / 3</div>
     <div class="hud-chip" id="hud-time">Time 0:00.000</div>
@@ -310,14 +310,14 @@
   </div>
   <div id="hud-msg" class="hidden"></div>
 
-  <!-- Always-visible FPS + current graphics preset -->
+  <!-- FPS and current graphics preset -->
   <div id="fps-chip" data-level="high" title="Frames per second (press G to change graphics preset)">
     <span id="fps-value">--</span><span id="fps-unit">FPS</span>
     <span class="fps-sep">&bull;</span>
     <span id="fps-preset">Medium</span>
   </div>
 
-  <!-- Loading state: shown from first paint until assets and shaders are ready -->
+  <!-- Loading overlay: stays up until assets and shaders are ready -->
   <div id="loading-screen" class="overlay">
     <div class="panel loading-panel">
       <h1>3D CAR RACING</h1>
@@ -327,11 +327,11 @@
     </div>
   </div>
 
-  <!-- Menu state -->
+  <!-- Menu -->
   <div id="menu" class="overlay hidden">
     <div class="panel">
       <h1>3D CAR RACING</h1>
-      <p class="subtitle">Time Trial &mdash; 3 Laps</p>
+      <p class="subtitle">Time Trial: 3 Laps</p>
       <p id="start-prompt" class="prompt blink hidden">Press Enter to Start</p>
       <p class="controls">
         Steer: &#8592; &#8594; or A / D &nbsp;&bull;&nbsp;
@@ -349,12 +349,12 @@
     </div>
   </div>
 
-  <!-- Countdown state -->
+  <!-- Countdown -->
   <div id="countdown" class="overlay hidden">
     <div id="countdown-number">3</div>
   </div>
 
-  <!-- Finished state -->
+  <!-- Finished -->
   <div id="finished" class="overlay hidden">
     <div class="panel">
       <h1>RACE FINISHED</h1>
@@ -364,13 +364,12 @@
     </div>
   </div>
 
-  <!-- Transient message (graphics preset changes) -->
+  <!-- Graphics preset toast -->
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    // Boot check (classic script, runs even if modules are blocked).
-    // The game module sets window.__booted = true once it is running, and an
-    // inline module below sets __assetLoading while the HDRI/PBR files load.
+    // Classic script so the timeout check still runs if module loading fails.
+    // main.js sets __booted when ready; the inline module sets __assetLoading.
     window.__booted = false;
     window.__assetLoading = false;
     function showLoadError(msg) {
@@ -411,10 +410,10 @@
     }, 30000);
   </script>
 
-  <!-- Game code is split into ES modules under src/ and needs a local HTTP server. -->
+  <!-- ES modules under src/ need a local HTTP server. -->
   <script type="module">
-    // Runs before the main module's imports resolve; tells the boot check that
-    // a slow asset download is in progress rather than a missing module.
+    // Runs before main.js imports resolve, so a slow load is not treated as a
+    // missing module by the timeout above.
     window.__assetLoading = true;
   </script>
   <script type="module" src="./src/main.js"></script>

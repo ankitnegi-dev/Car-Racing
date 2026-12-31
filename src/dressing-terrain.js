@@ -12,7 +12,7 @@ function buildMountainRing({ radius, baseR, heightBase, heightAmp, segments, see
   const cTop = new THREE.Color(topColor);
   const cSnow = new THREE.Color(snowColor);
 
-  const KS = 4; // vertices across the silhouette: inner foot -> lower slope -> shoulder -> ridge -> outer back
+  const KS = 4; // silhouette vertices: inner foot, lower slope, shoulder, ridge, outer back
   const grid = [];
   for (let i = 0; i <= segments; i++) {
     const a = (i / segments) * Math.PI * 2;

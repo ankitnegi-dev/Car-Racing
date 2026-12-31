@@ -373,7 +373,7 @@
       "state": "racing",
       "offTrackFlag": true,
       "msgVisible": true,
-      "msgText": "OFF TRACK — SLOW DOWN",
+      "msgText": "OFF TRACK: SLOW DOWN",
       "hudSpeed": "0"
     },
     "backOnTrack": {

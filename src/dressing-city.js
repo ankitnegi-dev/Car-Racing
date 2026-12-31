@@ -17,7 +17,6 @@ function pickWeighted(rand, entries) {
   return entries[entries.length - 1][0];
 }
 
-// ------------------------------ facade textures ----------------------------
 function makeFacadeSet(style, seed) {
   const rand = mulberry32(seed);
   const S = 256, CELL = 64, BAYS = 4, FLOORS = 4;
@@ -141,7 +140,6 @@ function scaledBuildingGeometry(w, h, d, style) {
   return geo;
 }
 
-// --------------------------- landmark fascia signs --------------------------
 function makeFasciaTexture(text, bgA, bgB, accent) {
   return canvasTexture(1024, 128, (g, w, h) => {
     const grad = g.createLinearGradient(0, 0, w, 0);
@@ -213,7 +211,6 @@ function makeDarkBoxMaterial(hex) {
   return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, metalness: 0.05 });
 }
 
-// ================================ grandstands ================================
 function buildStandParts({ length: L, depth: d, tiers: T, seatPalette, fasciaColor }) {
   const parts = [];
   const concrete = 0x323847, concreteDark = 0x222735, steel = 0x1d2330;
@@ -322,7 +319,6 @@ function createGrandstand(opts) {
   return lod;
 }
 
-// =================================== city ===================================
 function buildPavementTexture() {
   return canvasTexture(256, 256, (g, w, h) => {
     g.fillStyle = '#191c26'; g.fillRect(0, 0, w, h);
@@ -352,7 +348,6 @@ export function buildCityDressing({ scene, track, billboardSites = [], preset })
   };
   const stats = { buildings: 0, tiers: [0, 0, 0], heroes: 0, grandstands: 3 };
 
-  // ------------------------------ pavement plates ----------------------------
   const pavementTex = buildPavementTexture();
   pavementTex.repeat.set(24, 7);
   const southPlateMat = new THREE.MeshStandardMaterial({ map: pavementTex, roughness: 0.94, metalness: 0.02 });
@@ -374,7 +369,6 @@ export function buildCityDressing({ scene, track, billboardSites = [], preset })
   pitApron.receiveShadow = true;
   group.add(pitApron);
 
-  // ------------------------------- grandstands -------------------------------
   const grandstands = [];
   const standDefs = [
     {
@@ -408,7 +402,6 @@ export function buildCityDressing({ scene, track, billboardSites = [], preset })
     grandstands.push({ lod, signMesh, high: true, label: sd.label });
   }
 
-  // ------------------------------- pit building -------------------------------
   const pitGroup = new THREE.Group();
   {
     const parts = [];
@@ -460,7 +453,6 @@ export function buildCityDressing({ scene, track, billboardSites = [], preset })
   pitGroup.position.set(-28, -0.25, 198.6);
   group.add(pitGroup);
 
-  // ------------------------------ materials & city ----------------------------
   const facadeStyles = [
     makeFacadeSet('glass', 101),
     makeFacadeSet('brick', 202),
@@ -662,7 +654,6 @@ export function buildCityDressing({ scene, track, billboardSites = [], preset })
     group.add(lots);
   }
 
-  // --------------- hero rooftop neon name sign (one-off landmark) -------------
   {
     // Put an original fictional neon "VOLTIC" sign on the tallest hero roof near
     // the start straight for a recognisable dusk skyline.

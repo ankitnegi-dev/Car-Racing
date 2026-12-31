@@ -1,11 +1,6 @@
-// Phase 1: procedural detailed race car (geometry + materials only).
-//
-// Everything here is generated in code (lofted hull, glass canopy, swept wheel
-// arches, lathe tyres, spoked rims, wing, lights, exhausts, livery stripes).
-// The model keeps the Phase 0A placeholder's footprint envelope: 4.2 u long
-// hull (wheels at z = +/-1.4), 2.7 u across the old wheels (new outer tyre
-// faces at +/-0.99), 1.48 u tall (new roof ~1.27 u) and the same 0.42 u wheel
-// radius. Physics/collision state stays untouched in physics.js/config.js.
+// Procedural GT race car: geometry and materials only. Keeps the placeholder
+// footprint contract (4.2 u hull, 2.7 u across the old wheels, 1.48 u tall,
+// 0.42 u wheel radius); physics and collision state stay in physics.js/config.js.
 
 import * as THREE from 'three';
 
@@ -48,10 +43,9 @@ const CANOPY_SECTIONS = [
   { z: 0.64, w: 0.72, yb: 0.84, yt: 0.92, n: 2.6 },
 ];
 const ROOF_Z0 = -1.0, ROOF_Z1 = -0.06;
-const ROOF_THETA0 = 0.78;            // arc across the canopy top -> painted roof
+const ROOF_THETA0 = 0.78;            // arc across the canopy top for the painted roof
 const ROOF_EXPAND_W = 0.014, ROOF_EXPAND_TOP = 0.016;
 
-// ------------------------------- geometry helpers ---------------------------
 function sePoint(sec, a) {
   const n = sec.n ?? 4;
   const e = 2 / n;
@@ -128,7 +122,6 @@ function buildLoft(sections, segs = 24) {
   return geo;
 }
 
-// Painted roof shell: an arc strip over the upper canopy, offset outwards.
 function buildRoofShell(zStations, arcSegs) {
   const cols = arcSegs + 1;
   const pos = [], idx = [];
@@ -153,7 +146,6 @@ function buildRoofShell(zStations, arcSegs) {
   return geo;
 }
 
-// Ribbon that hugs the top of the hull (or roof) between two x values.
 function buildStripe(zs, xL, xR, topY, lift) {
   const pos = [], idx = [];
   zs.forEach((z) => {
@@ -170,7 +162,6 @@ function buildStripe(zs, xL, xR, topY, lift) {
   return geo;
 }
 
-// Half-width of the hull surface at height y for a cross-section.
 function secSideX(sec, y) {
   const n = sec.n ?? 4;
   const yc = (sec.yb + sec.yt) / 2;
@@ -179,7 +170,6 @@ function secSideX(sec, y) {
   return sec.w * Math.pow(1 - Math.pow(r, n), 1 / n);
 }
 
-// Curved decal patch on the hull flank (door roundel), offset slightly out.
 function buildFlankDecal(z0, z1, y0, y1, side, offset, nz = 8, ny = 8) {
   const pos = [], uvs = [], idx = [];
   for (let i = 0; i <= nz; i++) {
@@ -277,7 +267,6 @@ function makeShape(pts) {
   return s;
 }
 
-// Horizontal plate from [x, z] outline points, top face at yTop.
 function plateXZ(points, thickness, yTop, bevel = 0) {
   const geo = new THREE.ExtrudeGeometry(makeShape(points), {
     depth: thickness, bevelEnabled: bevel > 0, bevelThickness: bevel,
@@ -289,7 +278,6 @@ function plateXZ(points, thickness, yTop, bevel = 0) {
   return geo;
 }
 
-// Shape in (z, y) extruded across X (thickness centred on x = 0).
 function extrudeX(shape, thickness, bevel = 0) {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: thickness, bevelEnabled: bevel > 0, bevelThickness: bevel,
@@ -313,7 +301,6 @@ function xform(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   );
 }
 
-// ------------------------------- materials ----------------------------------
 // Phase 2 PBR: clearcoat paint/glass/carbon plus an explicit envMapIntensity
 // (read by applyEnvironment in assets.js) so the car picks up strong HDRI
 // reflections while the world keeps a subtle IBL contribution.
@@ -394,12 +381,10 @@ function buildMergedMesh(items, material, name) {
   return mesh;
 }
 
-// --------------------------------- wheels -----------------------------------
 function buildWheelTemplate(kind) {
   const halfW = (kind === 'front' ? FRONT_TYRE_W : REAR_TYRE_W) / 2;
   const buckets = {};
 
-  // Tyre: lathe profile (radius, axial) rotated so the axle lies along X.
   const tp = [
     [0.255, -halfW + 0.004], [0.305, -halfW], [0.375, -halfW + 0.010], [0.408, -halfW + 0.038],
     [0.42, -halfW + 0.085], [0.42, halfW - 0.085], [0.408, halfW - 0.038], [0.375, halfW - 0.010],
@@ -409,24 +394,20 @@ function buildWheelTemplate(kind) {
   tyre.rotateZ(Math.PI / 2);
   addTo(buckets, 'rubber', tyre);
 
-  // Thin sidewall ring on the outer face.
   const ring = new THREE.TorusGeometry(0.335, 0.008, 6, 32);
   ring.rotateY(Math.PI / 2);
   ring.translate(halfW - 0.006, 0, 0);
   addTo(buckets, 'stripe', ring);
 
-  // Rim barrel (open cylinder, visible through the spokes).
   const barrel = new THREE.CylinderGeometry(0.262, 0.262, (kind === 'front' ? FRONT_TYRE_W : REAR_TYRE_W) * 0.78, 24, 1, true);
   barrel.rotateZ(Math.PI / 2);
   addTo(buckets, 'rimDS', barrel);
 
-  // Rim lip.
   const lip = new THREE.TorusGeometry(0.262, 0.013, 8, 28);
   lip.rotateY(Math.PI / 2);
   lip.translate(halfW - 0.028, 0, 0);
   addTo(buckets, 'rim', lip);
 
-  // Seven spokes radiating from the hub to the lip.
   for (let k = 0; k < 7; k++) {
     const spoke = box(0.034, 0.222, 0.046);
     spoke.translate(halfW - 0.062, 0.146, 0);
@@ -434,7 +415,6 @@ function buildWheelTemplate(kind) {
     addTo(buckets, 'rim', spoke);
   }
 
-  // Hub + centre cap.
   const hub = new THREE.CylinderGeometry(0.064, 0.064, 0.055, 16);
   hub.rotateZ(Math.PI / 2);
   hub.translate(halfW - 0.048, 0, 0);
@@ -444,7 +424,6 @@ function buildWheelTemplate(kind) {
   cap.translate(halfW - 0.014, 0, 0);
   addTo(buckets, 'caliper', cap);
 
-  // Brake disc behind the spokes.
   const disc = new THREE.CylinderGeometry(0.205, 0.205, 0.026, 24);
   disc.rotateZ(Math.PI / 2);
   disc.translate(halfW - 0.112, 0, 0);
@@ -460,22 +439,18 @@ function buildCaliperGeo(halfW, side) {
   return g;
 }
 
-// ---------------------------------- body ------------------------------------
 export function buildCarModel() {
   const mats = makeMaterials();
   const buckets = {};
 
-  // Body shell + glass canopy + painted roof panel.
   addTo(buckets, 'paint', buildLoft(HULL_SECTIONS, 24));
   addTo(buckets, 'glass', buildLoft(CANOPY_SECTIONS, 24));
   const roofZs = [];
   for (let i = 0; i <= 9; i++) roofZs.push(ROOF_Z0 + (ROOF_Z1 - ROOF_Z0) * (i / 9));
   addTo(buckets, 'paintDS', buildRoofShell(roofZs, 12));
 
-  // Underbody / floor.
   addTo(buckets, 'dark', box(1.52, 0.10, 3.6), xform(0, 0.155, 0));
 
-  // Fender flares + dark arch liners.
   const flare = [
     [0.80, 0.455], [0.93, 0.472], [1.005, 0.504], [1.034, 0.538],
     [1.005, 0.570], [0.915, 0.588], [0.80, 0.596],
@@ -488,12 +463,10 @@ export function buildCarModel() {
     }
   }
 
-  // Side skirts.
   for (const side of [-1, 1]) {
     addTo(buckets, 'carbon', box(0.11, 0.085, 2.04), xform(side * 0.875, 0.215, 0));
   }
 
-  // Front splitter + splitter fences.
   addTo(buckets, 'carbon', plateXZ([
     [0.64, 1.70], [0.64, 1.86], [0.88, 1.94], [0.86, 2.10], [0.60, 2.19],
     [0, 2.20], [-0.60, 2.19], [-0.86, 2.10], [-0.88, 1.94], [-0.64, 1.86], [-0.64, 1.70],
@@ -502,12 +475,9 @@ export function buildCarModel() {
     addTo(buckets, 'carbon', box(0.025, 0.12, 0.30), xform(side * 0.875, 0.225, 1.99, 0, side * -0.10, 0));
   }
 
-  // Front bumper intake.
   addTo(buckets, 'dark', box(1.0, 0.135, 0.07), xform(0, 0.385, 2.108));
-  // Horizontal grille slat.
   addTo(buckets, 'carbon', box(0.94, 0.016, 0.02), xform(0, 0.405, 2.147));
 
-  // Headlight housings + emissive lenses (angled to hug the nose corners).
   for (const side of [-1, 1]) {
     const hl = xform(side * 0.435, 0.622, 2.045, -0.48, side * 0.42, 0);
     const bezel = box(0.37, 0.095, 0.05); bezel.translate(0, 0, -0.004);
@@ -516,7 +486,6 @@ export function buildCarModel() {
     addTo(buckets, 'lightW', lens, hl);
   }
 
-  // Hood vents (two dark louver panels).
   for (const side of [-1, 1]) {
     const z = 1.20, x = side * 0.27;
     const sec = sampleSections(HULL_SECTIONS, z);
@@ -524,38 +493,31 @@ export function buildCarModel() {
     addTo(buckets, 'dark', box(0.20, 0.014, 0.28), xform(x, y, z, 0.10, 0, 0));
   }
 
-  // Roof antenna fin.
   addTo(buckets, 'carbon', box(0.028, 0.065, 0.15), xform(0, 1.293, -0.84, -0.22, 0, 0));
 
-  // Side mirrors: stalk + painted housing + dark mirror face.
   for (const side of [-1, 1]) {
     addTo(buckets, 'dark', box(0.14, 0.028, 0.05), xform(side * 0.89, 0.955, 0.50, 0, 0, side * -0.32));
     addTo(buckets, 'paint', box(0.175, 0.082, 0.13), xform(side * 0.985, 1.00, 0.485, 0, side * -0.12, 0));
     addTo(buckets, 'dark', box(0.13, 0.058, 0.012), xform(side * 0.985, 1.00, 0.415, 0, side * -0.12, 0));
   }
 
-  // Side intakes ahead of the rear wheels.
   for (const side of [-1, 1]) {
     addTo(buckets, 'paint', box(0.11, 0.19, 0.40), xform(side * 0.875, 0.60, -0.70));
     addTo(buckets, 'dark', box(0.075, 0.13, 0.31), xform(side * 0.905, 0.61, -0.70, 0, 0, side * -0.08));
   }
 
-  // ------------------------------- rear end ---------------------------------
-  // Tail light housing + full-width emissive bar + vertical end accents.
   addTo(buckets, 'dark', box(1.24, 0.09, 0.06), xform(0, 0.795, -2.108));
   addTo(buckets, 'lightR', box(1.14, 0.042, 0.032), xform(0, 0.795, -2.135));
   for (const side of [-1, 1]) {
     addTo(buckets, 'lightR', box(0.042, 0.135, 0.032), xform(side * 0.575, 0.742, -2.135));
   }
 
-  // Lower rear valance + diffuser plate and fins.
   addTo(buckets, 'carbon', box(1.50, 0.20, 0.14), xform(0, 0.365, -2.06));
   addTo(buckets, 'carbon', box(1.50, 0.04, 0.44), xform(0, 0.22, -1.99, 0.24, 0, 0));
   for (let i = -2; i <= 2; i++) {
     addTo(buckets, 'carbon', box(0.028, 0.16, 0.42), xform(i * 0.28, 0.19, -1.99, 0.24, 0, 0));
   }
 
-  // Quad exhaust tips (chrome cylinders + dark inner bores).
   for (const side of [-1, 1]) {
     for (const dx of [0.20, 0.33]) {
       addTo(buckets, 'chrome', new THREE.CylinderGeometry(0.052, 0.052, 0.15, 14), xform(side * dx, 0.30, -2.145, Math.PI / 2, 0, 0));
@@ -563,7 +525,6 @@ export function buildCarModel() {
     }
   }
 
-  // Rear wing: airfoil blade + endplates + pylons.
   const wingShape = new THREE.Shape();
   wingShape.moveTo(0.20, 0.004);
   wingShape.bezierCurveTo(0.14, 0.052, 0.02, 0.058, -0.20, 0.030);
@@ -578,7 +539,6 @@ export function buildCarModel() {
     addTo(buckets, 'carbon', box(0.036, 0.24, 0.20), xform(side * 0.44, 1.06, -1.92, 0.10, 0, 0));
   }
 
-  // Racing stripes over hood, roof and rear deck.
   const stripeXs = [[-0.165, -0.065], [0.065, 0.165]];
   const hullTop = (x, z) => secTopY(sampleSections(HULL_SECTIONS, z), x);
   const roofTop = (x, z) => secTopY(roofSection(z), x);
@@ -589,14 +549,12 @@ export function buildCarModel() {
     addTo(buckets, 'stripe', buildStripe(zsOf(ROOF_Z0, ROOF_Z1, 9), xL, xR, roofTop, 0.006));
   }
 
-  // ------------------------------ assemble body -----------------------------
   const group = new THREE.Group();
   group.name = 'car';
   for (const key of Object.keys(buckets)) {
     group.add(buildMergedMesh(buckets[key], mats[key], `car-${key}`));
   }
 
-  // Door roundels ("07") as curved decals hugging both flanks.
   {
     const decalMat = new THREE.MeshStandardMaterial({
       map: makeRoundelTexture(), transparent: true, depthWrite: false,
@@ -613,7 +571,6 @@ export function buildCarModel() {
     }
   }
 
-  // Wheels: shared merged geometry templates per axle, 4 spinning groups.
   const wheels = [];
   const frontPivots = [];
   const templates = { front: null, rear: null };

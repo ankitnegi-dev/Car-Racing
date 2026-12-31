@@ -1,5 +1,5 @@
-// Arcade car physics + lateral clamp (Phase 0A: logic identical to v1).
-// updatePhysics(dt, rawInput) mutates car state only; mesh sync happens in car.js.
+// Arcade car physics and lateral clamp. updatePhysics(dt, rawInput) mutates car
+// state only; mesh sync happens in car.js.
 
 import * as THREE from 'three';
 import {
@@ -25,9 +25,9 @@ export function createPhysics(car, track) {
       car.speed += ACCELERATION * dt;
     } else if (input.brake) {
       if (car.speed > 0.5) {
-        car.speed -= BRAKE_FORCE * dt; // braking
+        car.speed -= BRAKE_FORCE * dt;
       } else {
-        car.speed -= ACCELERATION * 0.6 * dt; // reverse
+        car.speed -= ACCELERATION * 0.6 * dt;
       }
     } else {
       // Natural drag + rolling resistance so the car coasts to a stop.

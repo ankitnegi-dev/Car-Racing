@@ -1,8 +1,6 @@
-// Phase 2: CC0 environment + PBR texture loading (Poly Haven, CC0).
-//
-// Every file is bundled locally under assets/ (no runtime network access).
-// loadAssets() is awaited once at boot so materials are created with their
-// final maps and the PMREM environment is ready before the first frame.
+// CC0 environment and PBR texture loading. Every file is bundled locally under
+// assets/. loadAssets() runs once at boot so materials use their final maps and
+// the PMREM environment is ready for the first frame.
 
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -117,7 +115,8 @@ export async function loadAssets(renderer, { onProgress } = {}) {
   };
 
   const hdrSize = [hdr.image.width, hdr.image.height];
-  // Equirectangular HDR -> PMREM cubeUV environment for IBL + reflections.
+  // Convert the equirectangular HDR to a PMREM cubeUV environment for IBL and
+  // reflections.
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromEquirectangular(hdr);
   const envMap = envRT.texture;
