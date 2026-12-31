@@ -18,16 +18,28 @@ import { PRESETS, PRESET_ORDER, DEFAULT_PRESET, getPreset } from './presets.js';
 import { loadAssets, applyEnvironment } from './assets.js';
 import './effects.js'; // placeholder for later phases (no-op in Phase 0A)
 
+// The loading overlay is static HTML so it can paint before any game work.
+// Wait for that paint so scene construction does not block the first frame.
+const loadingStatusEl = document.getElementById('loading-status');
+function setLoadingStatus(text) {
+  if (loadingStatusEl) loadingStatusEl.textContent = text;
+}
+const nextPaint = () => new Promise((resolve) => {
+  requestAnimationFrame(() => {
+    setTimeout(() => requestAnimationFrame(resolve), 0);
+  });
+});
+await nextPaint();
+
 // ------------------------------- Setup --------------------------------------
 const {
   renderer, scene, camera, sun, updateShadow, applyRendererQuality, updateSky,
 } = createScene(document.getElementById('game-container'));
 
 // Phase 2: load the local CC0 HDRI + PBR textures before materials are built.
-const loadingEl = document.getElementById('loading-status');
 const assets = await loadAssets(renderer, {
   onProgress: (p) => {
-    if (loadingEl) loadingEl.textContent = `Loading PBR assets ${Math.round(p * 100)}%`;
+    setLoadingStatus(`Loading assets ${Math.round(p * 100)}%`);
   },
 }).catch((err) => {
   window.__assetLoading = false;
@@ -36,6 +48,8 @@ const assets = await loadAssets(renderer, {
   }
   throw err;
 });
+setLoadingStatus('Building scene\u2026');
+await nextPaint();
 
 const ui = createUI();
 const track = createTrack(scene, assets.textures);
@@ -44,7 +58,8 @@ const physics = createPhysics(car.state, track);
 const cameraRig = createCameraRig(camera, car.state);
 const raceCtl = createRace({ car, track, cameraRig, ui });
 const race = raceCtl.race;
-const input = createInput({ onEnter: () => raceCtl.onEnterPressed() });
+let gameReady = false;
+const input = createInput({ onEnter: () => { if (gameReady) raceCtl.onEnterPressed(); } });
 
 // --------------------------- Phase 0B: dressing ------------------------------
 const params = new URLSearchParams(window.location.search);
@@ -108,9 +123,11 @@ function applyPreset(id, { silent = false } = {}) {
 }
 
 ui.onPresetClick((id) => {
+  if (!gameReady) return;
   if (id && id !== currentPreset.id) applyPreset(id);
 });
 window.addEventListener('keydown', (e) => {
+  if (!gameReady) return;
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.toLowerCase() !== 'g') return;
   const i = PRESET_ORDER.indexOf(currentPreset.id);
@@ -119,8 +136,8 @@ window.addEventListener('keydown', (e) => {
 applyPreset(initialPreset.id, { silent: true });
 
 // Click/tap also starts (the prompt says Enter, this is just a fallback).
-ui.menuEl.addEventListener('click', () => raceCtl.onEnterPressed());
-ui.finishedEl.addEventListener('click', () => raceCtl.onEnterPressed());
+ui.menuEl.addEventListener('click', () => { if (gameReady) raceCtl.onEnterPressed(); });
+ui.finishedEl.addEventListener('click', () => { if (gameReady) raceCtl.onEnterPressed(); });
 
 const ZERO_INPUT = { steerTarget: 0, throttle: false, brake: false };
 
@@ -281,8 +298,6 @@ function refreshHud() {
 
 // ============================ Main loop =====================================
 const clock = new THREE.Clock();
-raceCtl.resetCarToStart();
-perf.reset();
 
 function animate() {
   requestAnimationFrame(animate);
@@ -340,11 +355,38 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-if (loadingEl) loadingEl.classList.add('hidden');
+// Prepare the initial scene state, then compile shaders asynchronously while
+// the loading screen stays up. The menu and Enter prompt unlock only after the
+// compiled programs are ready and the first frame has rendered.
+raceCtl.resetCarToStart();
+perf.reset();
+cameraRig.updateMenu(0);
+updateShadow(car.state.pos);
+updateSky(0);
+dressing.update(0);
+setLoadingStatus('Compiling shaders\u2026');
+await nextPaint();
+try {
+  await renderer.compileAsync(scene, camera);
+} catch (err) {
+  window.__assetLoading = false;
+  if (typeof window.showLoadError === 'function') {
+    window.showLoadError('Error compiling shaders: ' + (err && err.message ? err.message : err));
+  }
+  throw err;
+}
+// Render behind the loading screen so any remaining first-frame programs
+// (shadow depth variants) compile before the player can interact.
+renderer.render(scene, camera);
+
+const loadingScreenEl = document.getElementById('loading-screen');
+if (loadingScreenEl) loadingScreenEl.classList.add('hidden');
+if (ui.menuEl) ui.menuEl.classList.remove('hidden');
 const startPromptEl = document.getElementById('start-prompt');
 if (startPromptEl) startPromptEl.classList.remove('hidden');
 const loadErrorEl = document.getElementById('load-error');
 if (loadErrorEl) loadErrorEl.classList.add('hidden');
 window.__assetLoading = false;
+gameReady = true;
 window.__booted = true;
-animate();
+requestAnimationFrame(animate);

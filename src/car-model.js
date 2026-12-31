@@ -324,22 +324,25 @@ function lockEnv(mat, intensity) {
 }
 
 function makeMaterials() {
+  // All clearcoat paints/glass/carbon/calipers use DoubleSide so they share a
+  // single compiled shader variant; the closed meshes render the same as with
+  // FrontSide and save a second cold-compile program.
   const redPaint = {
     color: 0xb0111d, metalness: 0.55, roughness: 0.3,
-    clearcoat: 1.0, clearcoatRoughness: 0.035,
+    clearcoat: 1.0, clearcoatRoughness: 0.035, side: THREE.DoubleSide,
   };
   return {
     paint: lockEnv(new THREE.MeshPhysicalMaterial(redPaint), 1.25),
-    paintDS: lockEnv(new THREE.MeshPhysicalMaterial({ ...redPaint, side: THREE.DoubleSide }), 1.25),
+    paintDS: lockEnv(new THREE.MeshPhysicalMaterial({ ...redPaint }), 1.25),
     carbon: lockEnv(new THREE.MeshPhysicalMaterial({
       color: 0x121418, metalness: 0.4, roughness: 0.38,
-      clearcoat: 0.85, clearcoatRoughness: 0.07,
+      clearcoat: 0.85, clearcoatRoughness: 0.07, side: THREE.DoubleSide,
     }), 0.95),
     dark: lockEnv(new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.25, roughness: 0.55 }), 0.45),
     darkDS: lockEnv(new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.25, roughness: 0.55, side: THREE.DoubleSide }), 0.45),
     glass: lockEnv(new THREE.MeshPhysicalMaterial({
       color: 0x070b10, metalness: 0.85, roughness: 0.06,
-      clearcoat: 1.0, clearcoatRoughness: 0.02,
+      clearcoat: 1.0, clearcoatRoughness: 0.02, side: THREE.DoubleSide,
     }), 1.5),
     stripe: lockEnv(new THREE.MeshPhysicalMaterial({
       color: 0xefe6cf, metalness: 0.15, roughness: 0.35,
@@ -352,7 +355,7 @@ function makeMaterials() {
     disc: lockEnv(new THREE.MeshStandardMaterial({ color: 0x7a818b, metalness: 0.95, roughness: 0.38 }), 0.9),
     caliper: lockEnv(new THREE.MeshPhysicalMaterial({
       color: 0xd12022, metalness: 0.25, roughness: 0.35,
-      clearcoat: 0.9, clearcoatRoughness: 0.08,
+      clearcoat: 0.9, clearcoatRoughness: 0.08, side: THREE.DoubleSide,
     }), 0.9),
     lightW: lockEnv(new THREE.MeshStandardMaterial({ color: 0xe8f1ff, emissive: 0xd7e8ff, emissiveIntensity: 2.6, roughness: 0.2, metalness: 0.1 }), 0.5),
     lightR: lockEnv(new THREE.MeshStandardMaterial({ color: 0x3c0508, emissive: 0xff1a2a, emissiveIntensity: 3.4, roughness: 0.3, metalness: 0.1 }), 0.5),

@@ -137,10 +137,19 @@
       font-size: 14px;
     }
 
+    #loading-screen {
+      background: #0b0e14;
+      z-index: 30;
+    }
+
+    .loading-panel {
+      min-width: 360px;
+    }
+
     #loading-status {
       color: #9aa5b4;
       font-size: 14px;
-      margin: 6px 0 10px;
+      margin: 18px 0 0;
     }
 
     #load-error {
@@ -308,12 +317,21 @@
     <span id="fps-preset">Medium</span>
   </div>
 
+  <!-- Loading state: shown from first paint until assets and shaders are ready -->
+  <div id="loading-screen" class="overlay">
+    <div class="panel loading-panel">
+      <h1>3D CAR RACING</h1>
+      <p class="subtitle">Dusk Valley Circuit</p>
+      <p id="loading-status" aria-live="polite">Loading&hellip;</p>
+      <p id="load-error" class="hidden"></p>
+    </div>
+  </div>
+
   <!-- Menu state -->
-  <div id="menu" class="overlay">
+  <div id="menu" class="overlay hidden">
     <div class="panel">
       <h1>3D CAR RACING</h1>
       <p class="subtitle">Time Trial &mdash; 3 Laps</p>
-      <p id="loading-status" aria-live="polite">Loading PBR assets&hellip;</p>
       <p id="start-prompt" class="prompt blink hidden">Press Enter to Start</p>
       <p class="controls">
         Steer: &#8592; &#8594; or A / D &nbsp;&bull;&nbsp;
@@ -328,7 +346,6 @@
       </div>
       <p class="preset-blurb" id="preset-blurb"></p>
       <p class="controls" style="margin-top:8px;">Press G at any time to cycle Low / Medium / High</p>
-      <p id="load-error" class="hidden"></p>
     </div>
   </div>
 
@@ -357,6 +374,10 @@
     window.__booted = false;
     window.__assetLoading = false;
     function showLoadError(msg) {
+      var loading = document.getElementById('loading-screen');
+      if (loading) loading.classList.remove('hidden');
+      var menu = document.getElementById('menu');
+      if (menu) menu.classList.add('hidden');
       var el = document.getElementById('load-error');
       if (el) {
         el.textContent = msg;
@@ -366,6 +387,12 @@
     window.addEventListener('error', function (e) {
       if (!window.__booted && e && e.message) showLoadError('Error: ' + e.message);
     }, true);
+    if (window.location.protocol === 'file:') {
+      showLoadError(
+        'This game needs a local server. Run "python -m http.server 8000" in the game folder ' +
+        'and open http://localhost:8000/ in your browser.'
+      );
+    }
     setTimeout(function () {
       if (!window.__booted && !window.__assetLoading) {
         showLoadError(
