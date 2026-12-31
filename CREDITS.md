@@ -6,8 +6,20 @@
 | Three.js (`three.module.js`) | 0.160.0 (r160) | MIT | https://threejs.org / https://github.com/mrdoob/three.js | `assets/vendor/three/build/three.module.js` (LICENSE: `assets/vendor/three/LICENSE`) |
 | Three.js `RGBELoader` (`examples/jsm/loaders/RGBELoader.js`) | 0.160.0 (r160) | MIT | https://github.com/mrdoob/three.js/blob/r160/examples/jsm/loaders/RGBELoader.js | `assets/vendor/three/examples/jsm/loaders/RGBELoader.js` (same LICENSE as Three.js) |
 
+## CC0 assets (Phase 2: PBR materials + HDRI)
+All Phase 2 assets are bundled locally under `assets/` (no runtime CDN or network requests). They were downloaded from Poly Haven on 2026-12-30; Poly Haven releases all assets under CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license . Total CC0 download: 10,681,927 bytes (10.19 MiB) across 1 HDRI + 3 PBR texture sets.
+
+| Asset | Type | Resolution | Files (bytes) | Source | Licence |
+|---|---|---|---|---|---|
+| Rooftop Night (`rooftop_night`) | HDRI environment, equirectangular `.hdr` | 2K, 2048x1024 | `assets/hdri/rooftop_night_2k.hdr` (6,509,158) | https://polyhaven.com/a/rooftop_night | CC0 1.0 |
+| Pit Lane Asphalt (`asphalt_pit_lane`) | PBR texture set: diffuse, OpenGL normal, ARM (AO / roughness / metalness) | 1K, 1024x1024 JPG | `assets/textures/asphalt_pit_lane/asphalt_pit_lane_diff_1k.jpg` (1,015,369); `..._nor_gl_1k.jpg` (1,066,208); `..._arm_1k.jpg` (654,703) | https://polyhaven.com/a/asphalt_pit_lane | CC0 1.0 |
+| Worn Concrete Floor (`concrete_floor_worn_001`) | PBR texture set: diffuse, OpenGL normal, ARM (AO / roughness / metalness) | 1K, 1024x1024 JPG | `assets/textures/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg` (118,806); `..._nor_gl_1k.jpg` (110,906); `..._arm_1k.jpg` (152,919) | https://polyhaven.com/a/concrete_floor_worn_001 | CC0 1.0 |
+| Blue Metal Plate (`blue_metal_plate`) | PBR texture set: diffuse, OpenGL normal, ARM (AO / roughness / metalness) | 1K, 1024x1024 JPG | `assets/textures/blue_metal_plate/blue_metal_plate_diff_1k.jpg` (395,923); `..._nor_gl_1k.jpg` (238,025); `..._arm_1k.jpg` (419,910) | https://polyhaven.com/a/blue_metal_plate | CC0 1.0 |
+
+Files were fetched from Poly Haven's public download host (`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rooftop_night_2k.hdr` and `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<asset>/<asset>_<map>_1k.jpg`). The HDR MD5 is `966095e85f971fbc00aeb67e7d60d1c9`.
+
 ## Game art & audio
-No third-party art or audio files have been downloaded or added (Phase 0B dressing is 100% procedural; nothing from Poly Haven / ambientCG / Kenney is bundled yet). All current visuals are generated at runtime in code:
+Phase 2 adds the Poly Haven CC0 HDRI + PBR texture files listed above. Everything else is generated at runtime in code:
 
 - Procedural track geometry & textures (Phase 1): seeded 512px asphalt colour + bump maps with worn edge lines, dashed centre line and wheel-track rubbering; raised 3D red/white kerb ribbons in the original 1.5 u curb footprint; 16×2 crisp checkered start line; box-truss start gantry with concrete plinths, hazard sleeves, light rail and red beacons — `src/track-detail.js` (track spline/samples/lookup/checkpoints stay in `src/track.js`)
 - Dusk-into-night sky dome shader (bands, stars, horizon glow), ground plane, sun/shadows, hemisphere/fill lighting and height-less distance fog — `src/scene.js`
@@ -23,7 +35,7 @@ No third-party art or audio files have been downloaded or added (Phase 0B dressi
 - Top-down layout preview (`docs/track-layout.png`) — rendered from the runtime track spline/sample data for Phase 0B review
 - README screenshot (`docs/screenshot.png`) — captured from the running game (original, in-house)
 
-CC0 assets (Poly Haven / ambientCG / Kenney) added in later phases will be listed here with source URLs and licence.
+CC0 assets (Poly Haven / ambientCG / Kenney) added in later phases will be listed here with source URLs and licence, following the Phase 2 table above.
 
 ## Development / test tooling (not shipped with the game)
 - `tools/` uses `playwright-core` (Apache-2.0) to drive the locally installed Chromium for automated browser checks and screenshots.
