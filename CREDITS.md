@@ -1,4 +1,4 @@
-# Credits & Asset Provenance
+# Credits and asset provenance
 
 ## Third-party code (open-source licence, not CC0)
 | Asset | Version | Licence | Source | Location |
@@ -7,7 +7,7 @@
 | Three.js `RGBELoader` (`examples/jsm/loaders/RGBELoader.js`) | 0.160.0 (r160) | MIT | https://github.com/mrdoob/three.js/blob/r160/examples/jsm/loaders/RGBELoader.js | `assets/vendor/three/examples/jsm/loaders/RGBELoader.js` (same LICENSE as Three.js) |
 
 ## CC0 assets (Phase 2: PBR materials + HDRI)
-All Phase 2 assets are bundled locally under `assets/` (no runtime CDN or network requests). They were downloaded from Poly Haven on 2026-12-30; Poly Haven releases all assets under CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license . Total CC0 download: 10,681,927 bytes (10.19 MiB) across 1 HDRI + 3 PBR texture sets.
+All Phase 2 assets are bundled locally under `assets/` with no runtime CDN or network requests. They were downloaded from Poly Haven on 2026-12-30. Poly Haven releases all assets under CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license . Total CC0 download: 10,681,927 bytes (10.19 MiB) across 1 HDRI and 3 PBR texture sets.
 
 | Asset | Type | Resolution | Files (bytes) | Source | Licence |
 |---|---|---|---|---|---|
@@ -18,24 +18,24 @@ All Phase 2 assets are bundled locally under `assets/` (no runtime CDN or networ
 
 Files were fetched from Poly Haven's public download host (`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rooftop_night_2k.hdr` and `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<asset>/<asset>_<map>_1k.jpg`). The HDR MD5 is `966095e85f971fbc00aeb67e7d60d1c9`.
 
-## Game art & audio
-Phase 2 adds the Poly Haven CC0 HDRI + PBR texture files listed above. Everything else is generated at runtime in code:
+## Game art and audio
+Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everything else is generated at runtime in code:
 
-- Procedural track geometry & mixed PBR materials (Phases 1-2): raised 3D red/white kerb ribbons in the original 1.5 u curb footprint; 16x2 crisp checkered start line; box-truss start gantry with concrete plinths, hazard sleeves, light rail and red beacons. Phase 2 maps the road with `asphalt_pit_lane` diffuse/normal/ARM tiles (lane markings composited over the diffuse), the gantry truss with `blue_metal_plate` and the plinths with `concrete_floor_worn_001` using world-projected UVs — `src/track-detail.js`, `src/assets.js` (track spline/samples/lookup/checkpoints stay in `src/track.js`)
-- Dusk-into-night sky dome shader (bands, stars, horizon glow), ground plane, sun/shadows, hemisphere/fill lighting and height-less distance fog — `src/scene.js`
-- Procedural race car (Phase 1; PBR clearcoat materials in Phase 2): lofted superellipse body shell, glass canopy + painted roof, swept fender flares and arch liners, carbon splitter/skirts/diffuser with fins, quad exhausts, wing with endplates, emissive headlights + full-width tail bar, mirrors, hood vents, twin ivory stripes, lathe-profiled tyres with 7-spoke rims/brake discs/red calipers, and curved "07" door roundels (canvas texture). Phase 2 upgrades paint/stripe/glass/carbon/caliper to `MeshPhysicalMaterial` clearcoat and adds HDRI reflections via `scene.environment` (`envMapIntensity` tuned per material) — `src/car-model.js`, `src/assets.js`, wired through `src/car.js`; the soft blob shadow for Low preset stays in `src/car.js`
-- Zone terrain dressing: valley floor, river/lake, distant mountain ridge, ring of forested hills, haze trees — `src/dressing-terrain.js`
-- City dressing: procedural canvas facade/window textures, 58 instanced/LOD buildings across 3 distance tiers, 6 hero towers with crowns and beacons, rooftop fictional-brand sign, 3 grandstands, pit building with garage bays and plaza plates — `src/dressing-city.js`
-- Forest dressing: 5 `THREE.LOD` pine clusters (instanced high-detail trunks/foliage + low-poly silhouettes), density scaled per graphics preset — `src/dressing-forest.js`
-- Track furniture: instanced guardrails, red/white corner barrier blocks, tyre stacks, pit wall panels, streetlights with emissive heads and ground light pools, corner work lights, 4 dynamic point lights — `src/dressing-furniture.js`
-- Bridge and tunnel structures: deck, piers, pylons, railings, lamps, tiled tunnel liner, hazard bands, ceiling fixtures, "DUSK TUNNEL" portal sign, all with procedural canvas textures — `src/dressing-structures.js`
-- Signage (all canvas-drawn textures on instanced geometry): braking-distance boards (100 m / 50 m / 25 m before T1, Esses, Hairpin, Top-left, Bottom-left), left/right corner chevron arrows, 7 fictional-brand billboards (VOLTIC, APEX, NOVA, ORBITAL, DUSK FM, HALO, TURBINE), hairpin approach + apex boards, start gantry banner and start lights — `src/signage.js`
-- Graphics presets (Low / Medium / High) and orchestration of the above — `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`
-- Favicon (`assets/favicon.svg`) — original SVG speedometer drawn for this project (in-house, not third-party)
-- Top-down layout preview (`docs/track-layout.png`) — rendered from the runtime track spline/sample data for Phase 0B review
-- README screenshot (`docs/screenshot.png`) — captured from the running game (original, in-house)
+- Procedural track geometry and mixed PBR materials (Phases 1-2): raised 3D red/white kerb ribbons in the original 1.5 u curb footprint; 16x2 checkered start line; box-truss start gantry with concrete plinths, hazard sleeves, light rail and red beacons. Phase 2 maps the road with `asphalt_pit_lane` diffuse/normal/ARM tiles (lane markings composited over the diffuse), the gantry truss with `blue_metal_plate` and the plinths with `concrete_floor_worn_001` using world-projected UVs. Code: `src/track-detail.js`, `src/assets.js`. Track spline, samples, lookup and checkpoints stay in `src/track.js`.
+- Dusk-into-night sky dome shader (bands, stars, horizon glow), ground plane, sun/shadows, hemisphere/fill lighting and distance fog: `src/scene.js`.
+- Procedural race car (Phase 1; PBR clearcoat materials in Phase 2): lofted superellipse body shell, glass canopy and painted roof, swept fender flares and arch liners, carbon splitter/skirts/diffuser with fins, quad exhausts, wing with endplates, emissive headlights and full-width tail bar, mirrors, hood vents, twin ivory stripes, lathe-profiled tyres with 7-spoke rims/brake discs/red calipers, and curved "07" door roundels (canvas texture). Phase 2 upgrades paint/stripe/glass/carbon/caliper to `MeshPhysicalMaterial` clearcoat and adds HDRI reflections via `scene.environment` with `envMapIntensity` tuned per material. Code: `src/car-model.js`, `src/assets.js`, wired through `src/car.js`. The soft blob shadow for the Low preset stays in `src/car.js`.
+- Zone terrain dressing: valley floor, river/lake, distant mountain ridge, ring of forested hills and haze trees: `src/dressing-terrain.js`.
+- City dressing: procedural canvas facade and window textures, 58 instanced/LOD buildings across 3 distance tiers, 6 hero towers with crowns and beacons, rooftop fictional-brand sign, 3 grandstands, pit building with garage bays and plaza plates: `src/dressing-city.js`.
+- Forest dressing: 5 `THREE.LOD` pine clusters (instanced high-detail trunks/foliage and low-poly silhouettes), with density scaled per graphics preset: `src/dressing-forest.js`.
+- Track furniture: instanced guardrails, red/white corner barrier blocks, tyre stacks, pit wall panels, streetlights with emissive heads and ground light pools, corner work lights and 4 dynamic point lights: `src/dressing-furniture.js`.
+- Bridge and tunnel structures: deck, piers, pylons, railings, lamps, tiled tunnel liner, hazard bands, ceiling fixtures and "DUSK TUNNEL" portal sign, all with procedural canvas textures: `src/dressing-structures.js`.
+- Signage (all canvas-drawn textures on instanced geometry): braking-distance boards (100 m / 50 m / 25 m before T1, Esses, Hairpin, Top-left, Bottom-left), left/right corner chevron arrows, 7 fictional-brand billboards (VOLTIC, APEX, NOVA, ORBITAL, DUSK FM, HALO, TURBINE), hairpin approach and apex boards, start gantry banner and start lights: `src/signage.js`.
+- Graphics presets (Low / Medium / High) and orchestration of the above: `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`.
+- Favicon (`assets/favicon.svg`): original SVG speedometer drawn for this project (in-house, not third-party).
+- Top-down layout preview (`docs/track-layout.png`): rendered from the runtime track spline/sample data for Phase 0B review.
+- README screenshot (`docs/screenshot.png`): captured from the running game (original, in-house).
 
-CC0 assets (Poly Haven / ambientCG / Kenney) added in later phases will be listed here with source URLs and licence, following the Phase 2 table above.
+CC0 assets from Poly Haven, ambientCG or Kenney added in later phases will be listed here with source URLs and licence, following the Phase 2 table above.
 
-## Development / test tooling (not shipped with the game)
+## Development and test tooling (not shipped with the game)
 - `tools/` uses `playwright-core` (Apache-2.0) to drive the locally installed Chromium for automated browser checks and screenshots.
