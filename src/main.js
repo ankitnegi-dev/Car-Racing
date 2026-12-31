@@ -15,14 +15,30 @@ import { createRace } from './race.js';
 import { createInput } from './input.js';
 import { createDressing } from './dressing.js';
 import { PRESETS, PRESET_ORDER, DEFAULT_PRESET, getPreset } from './presets.js';
+import { loadAssets, applyEnvironment } from './assets.js';
 import './effects.js'; // placeholder for later phases (no-op in Phase 0A)
 
 // ------------------------------- Setup --------------------------------------
 const {
   renderer, scene, camera, sun, updateShadow, applyRendererQuality, updateSky,
 } = createScene(document.getElementById('game-container'));
+
+// Phase 2: load the local CC0 HDRI + PBR textures before materials are built.
+const loadingEl = document.getElementById('loading-status');
+const assets = await loadAssets(renderer, {
+  onProgress: (p) => {
+    if (loadingEl) loadingEl.textContent = `Loading PBR assets ${Math.round(p * 100)}%`;
+  },
+}).catch((err) => {
+  window.__assetLoading = false;
+  if (typeof window.showLoadError === 'function') {
+    window.showLoadError('Error loading assets: ' + (err && err.message ? err.message : err));
+  }
+  throw err;
+});
+
 const ui = createUI();
-const track = createTrack(scene);
+const track = createTrack(scene, assets.textures);
 const car = createCar(scene);
 const physics = createPhysics(car.state, track);
 const cameraRig = createCameraRig(camera, car.state);
@@ -34,6 +50,10 @@ const input = createInput({ onEnter: () => raceCtl.onEnterPressed() });
 const params = new URLSearchParams(window.location.search);
 const initialPreset = getPreset((params.get('preset') || DEFAULT_PRESET).toLowerCase());
 const dressing = createDressing({ scene, track, preset: initialPreset });
+// IBL environment for the whole scene; world materials use a subtle default
+// while car/track PBR materials keep their own `userData.envMapIntensity`.
+const ENV_DEFAULT_INTENSITY = 0.22;
+const envMaterialCount = applyEnvironment(scene, assets.envMap, ENV_DEFAULT_INTENSITY);
 let currentPreset = initialPreset;
 
 // ------------------------- Presets + FPS counter -----------------------------
@@ -219,6 +239,13 @@ if (params.has('debug')) {
       blobShadow: car.blobShadow.visible,
     }),
     getSignage: () => dressing.signage.placements,
+    // ---- Phase 2 debug helper (asset provenance / load stats) ----
+    getAssetsInfo: () => ({
+      ...assets.stats,
+      environmentAttached: !!scene.environment,
+      envMaterialCount,
+      defaultEnvIntensity: ENV_DEFAULT_INTENSITY,
+    }),
   };
 }
 
@@ -313,5 +340,11 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+if (loadingEl) loadingEl.classList.add('hidden');
+const startPromptEl = document.getElementById('start-prompt');
+if (startPromptEl) startPromptEl.classList.remove('hidden');
+const loadErrorEl = document.getElementById('load-error');
+if (loadErrorEl) loadErrorEl.classList.add('hidden');
+window.__assetLoading = false;
 window.__booted = true;
 animate();

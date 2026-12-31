@@ -137,6 +137,12 @@
       font-size: 14px;
     }
 
+    #loading-status {
+      color: #9aa5b4;
+      font-size: 14px;
+      margin: 6px 0 10px;
+    }
+
     #load-error {
       color: #ff8a8a;
       font-size: 14px;
@@ -307,7 +313,8 @@
     <div class="panel">
       <h1>3D CAR RACING</h1>
       <p class="subtitle">Time Trial &mdash; 3 Laps</p>
-      <p class="prompt blink">Press Enter to Start</p>
+      <p id="loading-status" aria-live="polite">Loading PBR assets&hellip;</p>
+      <p id="start-prompt" class="prompt blink hidden">Press Enter to Start</p>
       <p class="controls">
         Steer: &#8592; &#8594; or A / D &nbsp;&bull;&nbsp;
         Throttle: &#8593; or W &nbsp;&bull;&nbsp;
@@ -345,8 +352,10 @@
 
   <script>
     // Boot check (classic script, runs even if modules are blocked).
-    // The game module sets window.__booted = true once it is running.
+    // The game module sets window.__booted = true once it is running, and an
+    // inline module below sets __assetLoading while the HDRI/PBR files load.
     window.__booted = false;
+    window.__assetLoading = false;
     function showLoadError(msg) {
       var el = document.getElementById('load-error');
       if (el) {
@@ -358,7 +367,7 @@
       if (!window.__booted && e && e.message) showLoadError('Error: ' + e.message);
     }, true);
     setTimeout(function () {
-      if (!window.__booted) {
+      if (!window.__booted && !window.__assetLoading) {
         showLoadError(
           'Game code failed to load. If you opened this file directly, start a local server instead ' +
           '(for example: python -m http.server 8000) and open http://localhost:8000/ in your browser. ' +
@@ -366,9 +375,21 @@
         );
       }
     }, 5000);
+    setTimeout(function () {
+      if (!window.__booted) {
+        showLoadError(
+          'Game assets are still loading or failed to load. Press F12 and check the console for the failing module or asset.'
+        );
+      }
+    }, 30000);
   </script>
 
   <!-- Game code is split into ES modules under src/ and needs a local HTTP server. -->
+  <script type="module">
+    // Runs before the main module's imports resolve; tells the boot check that
+    // a slow asset download is in progress rather than a missing module.
+    window.__assetLoading = true;
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
