@@ -31,6 +31,7 @@ Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everyth
 - Bridge and tunnel structures: deck, piers, pylons, railings, lamps, tiled tunnel liner, hazard bands, ceiling fixtures and "DUSK TUNNEL" portal sign, all with procedural canvas textures: `src/dressing-structures.js`.
 - Signage (all canvas-drawn textures on instanced geometry): braking-distance boards (100 m / 50 m / 25 m before T1, Esses, Hairpin, Top-left, Bottom-left), left/right corner chevron arrows, 7 fictional-brand billboards (VOLTIC, APEX, NOVA, ORBITAL, DUSK FM, HALO, TURBINE), hairpin approach and apex boards, start gantry banner and start lights: `src/signage.js`.
 - Graphics presets (Low / Medium / High) and orchestration of the above: `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`.
+- Web Audio sound (engine note that follows speed, tyre skid, wall impact, countdown and start beeps): synthesized at runtime in `src/audio.js`; no audio files are bundled.
 - Favicon (`assets/favicon.svg`): original SVG speedometer drawn for this project (in-house, not third-party).
 - Top-down layout preview (`docs/track-layout.png`): rendered from the runtime track spline/sample data for Phase 0B review.
 - README screenshot (`docs/screenshot.png`): captured from the running game (original, in-house).

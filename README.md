@@ -17,6 +17,7 @@ https://ankitnegi-dev.github.io/Car-Racing/
 | Brake / reverse | `↓` or `S` |
 | Steer left / right | `←` `→` or `A` `D` |
 | Cycle graphics preset (Low, Medium, High) | `G` (or the menu buttons) |
+| Mute / unmute sound | `M` |
 
 ## Run
 
@@ -35,5 +36,6 @@ Open http://localhost:8000/ in a desktop browser. Any static HTTP server works. 
 - Phase 0B: Dusk Valley layout and dressing (sky, terrain, city, forest, bridge, tunnel), graphics presets and FPS counter.
 - Phase 1: procedural GT car, asphalt textures, raised kerbs, start line and truss gantry.
 - Phase 2: CC0 HDRI environment lighting and PBR materials for the car, road, gantry and plinths, plus a loading screen and shader precompile.
+- Sound: Web Audio engine note that rises with speed, tyre skid, wall impact and countdown beeps, toggled with M.
 
 Benchmarks, handling checks and browser verification details are in [docs/performance.md](docs/performance.md). Asset sources and licences are in [CREDITS.md](CREDITS.md).

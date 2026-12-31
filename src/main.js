@@ -1,7 +1,7 @@
 // Entry point: wires the modules together and runs the main loop.
 
 import * as THREE from 'three';
-import { TOTAL_LAPS, NUM_CHECKPOINTS, CP_WINDOW } from './config.js';
+import { TOTAL_LAPS, NUM_CHECKPOINTS, CP_WINDOW, WALL_MARGIN, MAX_SPEED } from './config.js';
 import { createScene } from './scene.js';
 import { createUI } from './ui.js';
 import { createTrack } from './track.js';
@@ -10,6 +10,7 @@ import { createPhysics } from './physics.js';
 import { createCameraRig } from './camera.js';
 import { createRace } from './race.js';
 import { createInput } from './input.js';
+import { createAudio } from './audio.js';
 import { createDressing } from './dressing.js';
 import { PRESETS, PRESET_ORDER, DEFAULT_PRESET, getPreset } from './presets.js';
 import { loadAssets, applyEnvironment } from './assets.js';
@@ -54,8 +55,14 @@ const physics = createPhysics(car.state, track);
 const cameraRig = createCameraRig(camera, car.state);
 const raceCtl = createRace({ car, track, cameraRig, ui });
 const race = raceCtl.race;
+const audio = createAudio();
 let gameReady = false;
-const input = createInput({ onEnter: () => { if (gameReady) raceCtl.onEnterPressed(); } });
+function startFromGesture() {
+  if (!gameReady) return;
+  audio.unlock();
+  raceCtl.onEnterPressed();
+}
+const input = createInput({ onEnter: startFromGesture });
 
 const params = new URLSearchParams(window.location.search);
 const initialPreset = getPreset((params.get('preset') || DEFAULT_PRESET).toLowerCase());
@@ -123,15 +130,20 @@ ui.onPresetClick((id) => {
 window.addEventListener('keydown', (e) => {
   if (!gameReady) return;
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key.toLowerCase() !== 'g') return;
-  const i = PRESET_ORDER.indexOf(currentPreset.id);
-  applyPreset(PRESET_ORDER[(i + 1) % PRESET_ORDER.length]);
+  const key = e.key.toLowerCase();
+  if (key === 'g') {
+    const i = PRESET_ORDER.indexOf(currentPreset.id);
+    applyPreset(PRESET_ORDER[(i + 1) % PRESET_ORDER.length]);
+  } else if (key === 'm') {
+    const isMuted = audio.toggleMute();
+    ui.showToast(isMuted ? 'Sound: Muted' : 'Sound: On');
+  }
 });
 applyPreset(initialPreset.id, { silent: true });
 
 // Click/tap also starts (the prompt says Enter, this is just a fallback).
-ui.menuEl.addEventListener('click', () => { if (gameReady) raceCtl.onEnterPressed(); });
-ui.finishedEl.addEventListener('click', () => { if (gameReady) raceCtl.onEnterPressed(); });
+ui.menuEl.addEventListener('click', startFromGesture);
+ui.finishedEl.addEventListener('click', startFromGesture);
 
 const ZERO_INPUT = { steerTarget: 0, throttle: false, brake: false };
 
@@ -247,6 +259,7 @@ if (params.has('debug')) {
       blobShadow: car.blobShadow.visible,
     }),
     getSignage: () => dressing.signage.placements,
+    getAudioInfo: () => audio.getDebugInfo(),
     getAssetsInfo: () => ({
       ...assets.stats,
       environmentAttached: !!scene.environment,
@@ -257,9 +270,18 @@ if (params.has('debug')) {
 }
 
 // Read input only while racing, then step physics and sync the car mesh.
+const WALL_LIMIT = track.halfW + WALL_MARGIN;
+let wallContact = false;
 function stepSimulation(dt) {
   const rawInput = race.state === 'racing' ? input.readRawInput() : ZERO_INPUT;
   const info = physics.updatePhysics(dt, rawInput);
+  const onWall = info.dist > WALL_LIMIT + 0.05;
+  if (onWall && !wallContact && race.state === 'racing' && Math.abs(car.state.speed) > 3) {
+    const overshoot = Math.max(0, info.dist - WALL_LIMIT);
+    const impact = Math.min(1, 0.3 + overshoot * 0.6 + (Math.abs(car.state.speed) / MAX_SPEED) * 0.45);
+    audio.collision(impact);
+  }
+  wallContact = onWall;
   car.syncMesh(dt);
   return info;
 }
@@ -284,6 +306,7 @@ function refreshHud() {
 }
 
 const clock = new THREE.Clock();
+let countdownLabel = '';
 
 function animate() {
   requestAnimationFrame(animate);
@@ -299,10 +322,19 @@ function animate() {
     race.countdownTimer -= dt;
     const n = Math.ceil(race.countdownTimer - 0.2);
     if (race.countdownTimer > 0.2) {
-      ui.setCountdownText(`${Math.max(n, 1)}`);
+      const label = `${Math.max(n, 1)}`;
+      ui.setCountdownText(label);
+      if (label !== countdownLabel) {
+        countdownLabel = label;
+        audio.countdownBeep();
+      }
     } else {
       // Start racing immediately; the racing branch hides GO! shortly after.
       ui.setCountdownText('GO!');
+      if (countdownLabel !== 'GO!') {
+        countdownLabel = 'GO!';
+        audio.goBeep();
+      }
       race.state = 'racing';
       race.goTimer = dt;
     }
@@ -325,6 +357,13 @@ function animate() {
     if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   }
+
+  audio.update(dt, {
+    state: race.state,
+    speed: car.state.speed,
+    steer: car.state.steer,
+    throttle: race.state === 'racing' && input.readRawInput().throttle,
+  });
 
   if (freeCam) {
     camera.position.set(freeCam.pos[0], freeCam.pos[1], freeCam.pos[2]);
