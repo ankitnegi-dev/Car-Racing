@@ -314,23 +314,48 @@ function xform(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
 }
 
 // ------------------------------- materials ----------------------------------
+// Phase 2 PBR: clearcoat paint/glass/carbon plus an explicit envMapIntensity
+// (read by applyEnvironment in assets.js) so the car picks up strong HDRI
+// reflections while the world keeps a subtle IBL contribution.
+function lockEnv(mat, intensity) {
+  mat.envMapIntensity = intensity;
+  mat.userData.envMapIntensity = intensity;
+  return mat;
+}
+
 function makeMaterials() {
+  const redPaint = {
+    color: 0xb0111d, metalness: 0.55, roughness: 0.3,
+    clearcoat: 1.0, clearcoatRoughness: 0.035,
+  };
   return {
-    paint: new THREE.MeshStandardMaterial({ color: 0xb0111d, metalness: 0.5, roughness: 0.32 }),
-    paintDS: new THREE.MeshStandardMaterial({ color: 0xb0111d, metalness: 0.5, roughness: 0.32, side: THREE.DoubleSide }),
-    carbon: new THREE.MeshStandardMaterial({ color: 0x15171c, metalness: 0.35, roughness: 0.45 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.2, roughness: 0.62 }),
-    darkDS: new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.2, roughness: 0.62, side: THREE.DoubleSide }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x0b1119, metalness: 0.78, roughness: 0.09 }),
-    stripe: new THREE.MeshStandardMaterial({ color: 0xefe6cf, metalness: 0.25, roughness: 0.38, side: THREE.DoubleSide }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xc9ced8, metalness: 0.92, roughness: 0.22 }),
-    rim: new THREE.MeshStandardMaterial({ color: 0xb9c1cd, metalness: 0.85, roughness: 0.28 }),
-    rimDS: new THREE.MeshStandardMaterial({ color: 0x6f7783, metalness: 0.8, roughness: 0.42, side: THREE.DoubleSide }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x141619, metalness: 0.02, roughness: 0.95 }),
-    disc: new THREE.MeshStandardMaterial({ color: 0x737983, metalness: 0.85, roughness: 0.42 }),
-    caliper: new THREE.MeshStandardMaterial({ color: 0xd12022, metalness: 0.35, roughness: 0.38 }),
-    lightW: new THREE.MeshStandardMaterial({ color: 0xe8f1ff, emissive: 0xd7e8ff, emissiveIntensity: 2.6, roughness: 0.2, metalness: 0.1 }),
-    lightR: new THREE.MeshStandardMaterial({ color: 0x3c0508, emissive: 0xff1a2a, emissiveIntensity: 3.4, roughness: 0.3, metalness: 0.1 }),
+    paint: lockEnv(new THREE.MeshPhysicalMaterial(redPaint), 1.25),
+    paintDS: lockEnv(new THREE.MeshPhysicalMaterial({ ...redPaint, side: THREE.DoubleSide }), 1.25),
+    carbon: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0x121418, metalness: 0.4, roughness: 0.38,
+      clearcoat: 0.85, clearcoatRoughness: 0.07,
+    }), 0.95),
+    dark: lockEnv(new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.25, roughness: 0.55 }), 0.45),
+    darkDS: lockEnv(new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.25, roughness: 0.55, side: THREE.DoubleSide }), 0.45),
+    glass: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0x070b10, metalness: 0.85, roughness: 0.06,
+      clearcoat: 1.0, clearcoatRoughness: 0.02,
+    }), 1.5),
+    stripe: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0xefe6cf, metalness: 0.15, roughness: 0.35,
+      clearcoat: 0.8, clearcoatRoughness: 0.05, side: THREE.DoubleSide,
+    }), 0.85),
+    chrome: lockEnv(new THREE.MeshStandardMaterial({ color: 0xd4d9e2, metalness: 1.0, roughness: 0.12 }), 1.5),
+    rim: lockEnv(new THREE.MeshStandardMaterial({ color: 0xc3cad6, metalness: 1.0, roughness: 0.22 }), 1.3),
+    rimDS: lockEnv(new THREE.MeshStandardMaterial({ color: 0x6f7783, metalness: 0.9, roughness: 0.4, side: THREE.DoubleSide }), 0.7),
+    rubber: lockEnv(new THREE.MeshStandardMaterial({ color: 0x141619, metalness: 0.0, roughness: 0.94 }), 0.35),
+    disc: lockEnv(new THREE.MeshStandardMaterial({ color: 0x7a818b, metalness: 0.95, roughness: 0.38 }), 0.9),
+    caliper: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0xd12022, metalness: 0.25, roughness: 0.35,
+      clearcoat: 0.9, clearcoatRoughness: 0.08,
+    }), 0.9),
+    lightW: lockEnv(new THREE.MeshStandardMaterial({ color: 0xe8f1ff, emissive: 0xd7e8ff, emissiveIntensity: 2.6, roughness: 0.2, metalness: 0.1 }), 0.5),
+    lightR: lockEnv(new THREE.MeshStandardMaterial({ color: 0x3c0508, emissive: 0xff1a2a, emissiveIntensity: 3.4, roughness: 0.3, metalness: 0.1 }), 0.5),
   };
 }
 
@@ -574,7 +599,9 @@ export function buildCarModel() {
       map: makeRoundelTexture(), transparent: true, depthWrite: false,
       roughness: 0.42, metalness: 0.15,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      envMapIntensity: 0.6,
     });
+    decalMat.userData.envMapIntensity = 0.6;
     for (const side of [-1, 1]) {
       const decal = new THREE.Mesh(buildFlankDecal(-0.27, 0.17, 0.38, 0.80, side, 0.006, 6, 6), decalMat);
       decal.name = `car-roundel-${side > 0 ? 'r' : 'l'}`;
