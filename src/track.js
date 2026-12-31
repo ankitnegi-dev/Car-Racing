@@ -44,7 +44,7 @@ export const TRACK_CONTROL_POINTS = [
   [-300, 235], [-260, 235], [-215, 235], [-170, 235],
 ];
 
-export function createTrack(scene) {
+export function createTrack(scene, textures = null) {
   // ------------------------------- Track spline ------------------------------
   const controlPoints = TRACK_CONTROL_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z));
   // Centripetal Catmull-Rom keeps long straights straight and avoids loops on
@@ -77,6 +77,7 @@ export function createTrack(scene) {
   const halfW = TRACK_WIDTH / 2;
   const detail = createTrackDetail(scene, {
     centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
+    textures, length,
   });
 
   // ------------------------- Track lookup + checkpoints ----------------------

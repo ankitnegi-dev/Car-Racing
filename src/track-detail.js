@@ -1,4 +1,4 @@
-// Phase 1 track surface + start-gantry visuals (all procedural, no downloads).
+// Track surface + start-gantry visuals (procedural + Phase 2 CC0 PBR maps).
 //
 // Replaces the placeholder road/curb ribbons and two gantry posts from
 // Phase 0A while keeping every gameplay-facing value in track.js untouched:
@@ -7,6 +7,10 @@
 // stays centred on sample 0. The gantry frame is built around the existing
 // signage banner (width 18.4, y 7.2, +-0.34 offset) and five light pods
 // (y 6.55) so nothing from signage.js has to move.
+//
+// Phase 2: the road uses Poly Haven's CC0 "asphalt_pit_lane" diffuse/normal/ARM
+// maps (with lane markings composited over the diffuse), the gantry truss uses
+// "blue_metal_plate" and the plinths "concrete_floor_worn_001" (see assets.js).
 
 import * as THREE from 'three';
 import { mulberry32 } from './dressing-utils.js';
@@ -16,6 +20,8 @@ export const CURB_WIDTH = 1.5;
 const GROUND_Y = -0.25;
 const ROAD_TILES = 450;
 const CURB_TILES = 650;
+const ROAD_PBR_COLS = 4;      // 4 u square PBR tile across the 16 u road
+const ROAD_PBR_TILE = 4;      // world size of one PBR repeat (u)
 
 // ------------------------------ textures ------------------------------------
 function seededCanvas(w, h, draw, { repeat = false, srgb = true, anisotropy = 8 } = {}) {
@@ -31,103 +37,80 @@ function seededCanvas(w, h, draw, { repeat = false, srgb = true, anisotropy = 8 
   return tex;
 }
 
-function makeAsphaltTexture() {
+// Composite the CC0 asphalt albedo with the Phase 1 lane markings. The canvas
+// covers one road tile (16 u wide x roadLen / ROAD_TILES long) and tiles the
+// 1K asphalt every 4 u, matching the normal/ARM map repeat exactly.
+function makeRoadColorTexture(asphaltMap, tileLen, aniso = 8) {
+  const W = 1024;
+  const H = Math.round(W * (tileLen / 16));
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const tile = W / ROAD_PBR_COLS; // 256 px = 4 world units
+  for (let row = 0; row * tile < H; row++) {
+    for (let col = 0; col < ROAD_PBR_COLS; col++) {
+      g.drawImage(asphaltMap.image, col * tile, row * tile, tile, tile);
+    }
+  }
+
+  // Lane markings are authored in a 512 x 512 reference space (Phase 1) and
+  // scaled to the composite's aspect so world-space widths/lengths are kept.
   const rnd = mulberry32(0xa5fa17);
-  return seededCanvas(512, 512, (g, w, h) => {
-    g.fillStyle = '#33343a';
-    g.fillRect(0, 0, w, h);
+  g.save();
+  g.scale(W / 512, H / 512);
 
-    // Broad tonal patches (older / newer tarmac).
-    for (let i = 0; i < 28; i++) {
-      const x = rnd() * w, y = rnd() * h, r = 36 + rnd() * 120;
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      const dark = rnd() < 0.55;
-      grad.addColorStop(0, dark ? 'rgba(16,17,22,0.22)' : 'rgba(104,106,116,0.13)');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = grad;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
+  // Faint broad tonal variation so the repeated 4 u tile reads less uniform.
+  for (let i = 0; i < 16; i++) {
+    const x = rnd() * 512, y = rnd() * 512, r = 36 + rnd() * 120;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    const dark = rnd() < 0.55;
+    grad.addColorStop(0, dark ? 'rgba(10,11,15,0.16)' : 'rgba(120,120,128,0.08)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
 
-    // Faint rubbered-in wheel tracks at u ~ 0.27 / 0.73 of the road width.
-    for (const u of [0.27, 0.73]) {
-      const cx = u * w;
-      const grad = g.createLinearGradient(cx - 78, 0, cx + 78, 0);
-      grad.addColorStop(0, 'rgba(8,8,11,0)');
-      grad.addColorStop(0.5, 'rgba(8,8,11,0.17)');
-      grad.addColorStop(1, 'rgba(8,8,11,0)');
-      g.fillStyle = grad;
-      g.fillRect(cx - 78, 0, 156, h);
-    }
+  // Rubbered-in wheel tracks at u ~ 0.27 / 0.73 of the road width.
+  for (const u of [0.27, 0.73]) {
+    const cx = u * 512;
+    const grad = g.createLinearGradient(cx - 78, 0, cx + 78, 0);
+    grad.addColorStop(0, 'rgba(6,6,9,0)');
+    grad.addColorStop(0.5, 'rgba(6,6,9,0.20)');
+    grad.addColorStop(1, 'rgba(6,6,9,0)');
+    g.fillStyle = grad;
+    g.fillRect(cx - 78, 0, 156, 512);
+  }
 
-    // Aggregate speckle.
-    for (let i = 0; i < 12000; i++) {
-      const v = 44 + Math.floor(rnd() * 58);
-      if (rnd() < 0.055) {
-        g.fillStyle = `rgba(152,152,160,${(0.22 + rnd() * 0.3).toFixed(2)})`;
-      } else {
-        g.fillStyle = `rgba(${v},${v},${v + 5},${(0.42 + rnd() * 0.4).toFixed(2)})`;
-      }
-      const s = rnd() < 0.86 ? 1 : 2;
-      g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), s, s);
+  // Crisp white edge lines with a little wear.
+  const lineW = 9;
+  for (const x0 of [8, 512 - 8 - lineW]) {
+    g.fillStyle = 'rgba(238,238,232,0.95)';
+    g.fillRect(x0, 0, lineW, 512);
+    for (let i = 0; i < 80; i++) {
+      g.fillStyle = `rgba(40,40,46,${(0.22 + rnd() * 0.5).toFixed(2)})`;
+      g.fillRect(x0 + rnd() * lineW, rnd() * 512, 1 + rnd() * 2, 1 + rnd() * 5);
     }
+    g.fillStyle = 'rgba(14,15,19,0.3)';
+    g.fillRect(x0 < 256 ? x0 + lineW : x0 - 1, 0, 1, 512);
+  }
 
-    // Hairline cracks / tar seams.
-    g.lineWidth = 1;
-    for (let i = 0; i < 5; i++) {
-      let x = rnd() * w, y = rnd() * h;
-      g.strokeStyle = `rgba(10,11,14,${(0.28 + rnd() * 0.24).toFixed(2)})`;
-      g.beginPath();
-      g.moveTo(x, y);
-      for (let k = 0; k < 8; k++) {
-        x += (rnd() - 0.5) * 18;
-        y += 8 + rnd() * 26;
-        g.lineTo(x, y);
-      }
-      g.stroke();
+  // Dashed yellow centre line, same 2-dash rhythm per road tile as Phase 1.
+  for (const y0 of [20, 150]) {
+    g.fillStyle = 'rgba(216,182,54,0.94)';
+    g.fillRect(256 - 5, y0, 10, 90);
+    for (let i = 0; i < 30; i++) {
+      g.fillStyle = `rgba(40,40,46,${(0.22 + rnd() * 0.42).toFixed(2)})`;
+      g.fillRect(256 - 5 + rnd() * 10, y0 + rnd() * 90, 1 + rnd() * 2, 1 + rnd() * 4);
     }
+  }
+  g.restore();
 
-    // Crisp white edge lines (u ~ 0.02 and ~ 0.98) with a little wear.
-    const lineW = 9;
-    for (const x0 of [8, w - 8 - lineW]) {
-      g.fillStyle = 'rgba(238,238,232,0.95)';
-      g.fillRect(x0, 0, lineW, h);
-      for (let i = 0; i < 80; i++) {
-        g.fillStyle = `rgba(51,52,58,${(0.22 + rnd() * 0.5).toFixed(2)})`;
-        g.fillRect(x0 + rnd() * lineW, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 5);
-      }
-      g.fillStyle = 'rgba(14,15,19,0.3)';
-      g.fillRect(x0 < w / 2 ? x0 + lineW : x0 - 1, 0, 1, h);
-    }
-
-    // Dashed yellow centre line, same 2-dash rhythm per 5.06 u tile as before.
-    for (const y0 of [20, 150]) {
-      g.fillStyle = 'rgba(216,182,54,0.94)';
-      g.fillRect(w / 2 - 5, y0, 10, 90);
-      for (let i = 0; i < 30; i++) {
-        g.fillStyle = `rgba(51,52,58,${(0.22 + rnd() * 0.42).toFixed(2)})`;
-        g.fillRect(w / 2 - 5 + rnd() * 10, y0 + rnd() * 90, 1 + rnd() * 2, 1 + rnd() * 4);
-      }
-    }
-  }, { repeat: true });
-}
-
-function makeAsphaltBumpTexture() {
-  const rnd = mulberry32(0xb00b1e);
-  return seededCanvas(256, 256, (g, w, h) => {
-    g.fillStyle = 'rgb(128,128,128)';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5200; i++) {
-      const v = 86 + Math.floor(rnd() * 86);
-      g.fillStyle = `rgba(${v},${v},${v},0.65)`;
-      const s = rnd() < 0.85 ? 1 : 2;
-      g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), s, s);
-    }
-    for (const y0 of [0, 128]) {
-      // Centre dash is slightly proud of the surface.
-      g.fillStyle = 'rgb(156,156,156)';
-      g.fillRect(w / 2 - 3, y0 + 10, 6, 45);
-    }
-  }, { repeat: true, srgb: false, anisotropy: 4 });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.name = 'road-asphalt-livery';
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = aniso;
+  return tex;
 }
 
 function makeCurbTexture() {
@@ -222,6 +205,11 @@ function pushBoxAt(list, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
   list.push({ pos: _pos.clone(), quat: _quat.clone(), scale: _scale.clone() });
 }
 
+// World-space projection scale for merged box geometry: one PBR texture
+// repeat spans 2 world units. Faces are flat, so picking the dominant normal
+// axis yields continuous UVs across every beam and plinth.
+const UV_WORLD_SCALE = 0.5;
+
 function mergedMesh(list, material, name) {
   const positions = [];
   const unitPos = UNIT_BOX.getAttribute('position');
@@ -235,6 +223,19 @@ function mergedMesh(list, material, name) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.computeVertexNormals();
+  const normals = geo.getAttribute('normal');
+  const uvs = new Float32Array((positions.length / 3) * 2);
+  for (let i = 0; i < positions.length / 3; i++) {
+    const nx = Math.abs(normals.getX(i)), ny = Math.abs(normals.getY(i)), nz = Math.abs(normals.getZ(i));
+    const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
+    let u, v;
+    if (ny >= nx && ny >= nz) { u = x; v = z; }
+    else if (nx >= nz) { u = z; v = y; }
+    else { u = x; v = y; }
+    uvs[i * 2] = u * UV_WORLD_SCALE;
+    uvs[i * 2 + 1] = v * UV_WORLD_SCALE;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = name;
@@ -246,7 +247,11 @@ function mergedMesh(list, material, name) {
 // ------------------------------ main builder ---------------------------------
 export function createTrackDetail(scene, {
   centerSamples, tangentSamples, roadsidePoint, halfW, TRACK_SAMPLES,
+  textures, length,
 }) {
+  if (!textures || !textures.asphalt || !textures.concrete || !textures.metal) {
+    throw new Error('createTrackDetail: PBR textures are required (see assets.js)');
+  }
   const group = new THREE.Group();
   group.name = 'track-detail';
   scene.add(group);
@@ -255,8 +260,14 @@ export function createTrackDetail(scene, {
   const countTris = (geo) => (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
 
   // ------------------------------- road --------------------------------------
-  const roadTex = makeAsphaltTexture();
-  const roadBump = makeAsphaltBumpTexture();
+  // CC0 asphalt maps: composite albedo with lane markings + tiled normal/ARM
+  // (AO / roughness / metalness) maps at 4 u per repeat.
+  const roadTileLen = length / ROAD_TILES;
+  const roadSet = textures.asphalt;
+  const roadColor = makeRoadColorTexture(roadSet.map, roadTileLen, roadSet.map.anisotropy || 8);
+  const roadRepeatY = roadTileLen / ROAD_PBR_TILE;
+  roadSet.normalMap.repeat.set(ROAD_PBR_COLS, roadRepeatY);
+  roadSet.armMap.repeat.set(ROAD_PBR_COLS, roadRepeatY);
   {
     const positions = [], uvs = [], indices = [];
     for (let i = 0; i <= TRACK_SAMPLES; i++) {
@@ -276,8 +287,17 @@ export function createTrackDetail(scene, {
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({
-      map: roadTex, bumpMap: roadBump, bumpScale: 0.018, roughness: 0.93, metalness: 0.02,
+      map: roadColor,
+      normalMap: roadSet.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: roadSet.armMap,
+      metalnessMap: roadSet.armMap,
+      aoMap: roadSet.armMap,
+      aoMapIntensity: 0.9,
+      roughness: 1.0,
+      metalness: 1.0,
     });
+    mat.userData.envMapIntensity = 0.4;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'track-road';
     mesh.receiveShadow = true;
@@ -450,12 +470,26 @@ export function createTrackDetail(scene, {
       pushBeam(steel, W(L, RAIL_Y + 0.72, -0.34), W(L, RAIL_Y, RAIL_ALONG), 0.06, 0.06);
     }
 
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x2b323d, metalness: 0.62, roughness: 0.44 });
-    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, metalness: 0.0, roughness: 0.92 });
+    // Gantry PBR materials: painted steel truss (blue_metal_plate) and worn
+    // concrete plinths; both are mapped with the world-projected UVs above.
+    const pbrMaps = (set) => ({
+      map: set.map, normalMap: set.normalMap,
+      roughnessMap: set.armMap, metalnessMap: set.armMap, aoMap: set.armMap,
+      roughness: 1.0, metalness: 1.0, aoMapIntensity: 0.85,
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      ...pbrMaps(textures.metal), normalScale: new THREE.Vector2(0.7, 0.7),
+    });
+    steelMat.userData.envMapIntensity = 1.0;
+    const concreteMat = new THREE.MeshStandardMaterial({
+      ...pbrMaps(textures.concrete), normalScale: new THREE.Vector2(0.8, 0.8),
+    });
+    concreteMat.userData.envMapIntensity = 0.45;
     const hazardMat = new THREE.MeshStandardMaterial({ map: makeHazardTexture(), roughness: 0.7, metalness: 0.05 });
     const beaconMat = new THREE.MeshStandardMaterial({
       color: 0x40080a, emissive: 0xff2a1e, emissiveIntensity: 2.8, roughness: 0.35,
     });
+    beaconMat.userData.envMapIntensity = 0.4;
 
     const trussMesh = mergedMesh(steel, steelMat, 'gantry-truss');
     const plinthMesh = mergedMesh(concrete, concreteMat, 'gantry-plinths');
