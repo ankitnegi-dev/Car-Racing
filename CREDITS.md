@@ -4,6 +4,7 @@
 | Asset | Version | Licence | Source | Location |
 |---|---|---|---|---|
 | Three.js (`three.module.js`) | 0.160.0 (r160) | MIT | https://threejs.org / https://github.com/mrdoob/three.js | `assets/vendor/three/build/three.module.js` (LICENSE: `assets/vendor/three/LICENSE`) |
+| Three.js `RGBELoader` (`examples/jsm/loaders/RGBELoader.js`) | 0.160.0 (r160) | MIT | https://github.com/mrdoob/three.js/blob/r160/examples/jsm/loaders/RGBELoader.js | `assets/vendor/three/examples/jsm/loaders/RGBELoader.js` (same LICENSE as Three.js) |
 
 ## Game art & audio
 No third-party art or audio files have been downloaded or added (Phase 0B dressing is 100% procedural; nothing from Poly Haven / ambientCG / Kenney is bundled yet). All current visuals are generated at runtime in code:
