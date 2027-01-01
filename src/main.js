@@ -56,11 +56,16 @@ const cameraRig = createCameraRig(camera, car.state);
 const raceCtl = createRace({ car, track, cameraRig, ui });
 const race = raceCtl.race;
 const audio = createAudio();
+audio.preload().catch(() => {});
 let gameReady = false;
 function startFromGesture() {
   if (!gameReady) return;
   audio.unlock();
-  raceCtl.onEnterPressed();
+  if (race.state === 'menu' || race.state === 'finished') {
+    audio.stopPreview();
+    raceCtl.onEnterPressed();
+    audio.startCountdown();
+  }
 }
 const input = createInput({ onEnter: startFromGesture });
 
@@ -174,7 +179,7 @@ if (params.has('debug')) {
     setState: (v) => { race.state = v; },
     step: (dt) => physics.updatePhysics(dt, input.readRawInput()),
     stepRace: (dt) => stepRacing(dt),
-    startCountdown: () => raceCtl.startCountdown(),
+    startCountdown: () => { raceCtl.startCountdown(); audio.startCountdown(); },
     resetRace: () => raceCtl.resetRace(),
     resetCarToStart: () => raceCtl.resetCarToStart(),
     getOffTrack: () => physics.isOffTrack(),
@@ -260,6 +265,7 @@ if (params.has('debug')) {
     }),
     getSignage: () => dressing.signage.placements,
     getAudioInfo: () => audio.getDebugInfo(),
+    getWallInfo: () => ({ ...wallDebug }),
     getAssetsInfo: () => ({
       ...assets.stats,
       environmentAttached: !!scene.environment,
@@ -271,17 +277,86 @@ if (params.has('debug')) {
 
 // Read input only while racing, then step physics and sync the car mesh.
 const WALL_LIMIT = track.halfW + WALL_MARGIN;
+const WALL_TOUCH_EPS = 0.04;
+const HIT_MIN_LATERAL = 6.0;
 let wallContact = false;
-function stepSimulation(dt) {
-  const rawInput = race.state === 'racing' ? input.readRawInput() : ZERO_INPUT;
-  const info = physics.updatePhysics(dt, rawInput);
-  const onWall = info.dist > WALL_LIMIT + 0.05;
-  if (onWall && !wallContact && race.state === 'racing' && Math.abs(car.state.speed) > 3) {
-    const overshoot = Math.max(0, info.dist - WALL_LIMIT);
-    const impact = Math.min(1, 0.3 + overshoot * 0.6 + (Math.abs(car.state.speed) / MAX_SPEED) * 0.45);
-    audio.collision(impact);
+const wallDebug = {
+  contact: false,
+  lateral: 0,
+  along: 0,
+  scrapeLevel: 0,
+  contacts: 0,
+  hitContacts: 0,
+  scrapeOnlyContacts: 0,
+  glancingHits: 0,
+  headOnHits: 0,
+  lastHitLateral: 0,
+  lastHitIntensity: 0,
+};
+
+// Wall audio uses the car's velocity component toward the wall, not the
+// per-frame clamp overshoot. Sustained contact drives the scrape loop.
+function updateWallAudio(info, racing) {
+  const touching = racing && Math.min(info.dist, WALL_LIMIT) >= WALL_LIMIT - WALL_TOUCH_EPS;
+  if (!touching) {
+    wallContact = false;
+    wallDebug.contact = false;
+    wallDebug.lateral = 0;
+    wallDebug.along = 0;
+    wallDebug.scrapeLevel = 0;
+    audio.setScrape(false, 0);
+    return;
   }
-  wallContact = onWall;
+  const c = track.centerSamples[info.index];
+  const t = track.tangentSamples[info.index];
+  let rx = car.state.pos.x - c.x;
+  let rz = car.state.pos.z - c.z;
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl;
+  rz /= rl;
+  let nx = -t.z;
+  let nz = t.x;
+  if (nx * rx + nz * rz < 0) {
+    nx = -nx;
+    nz = -nz;
+  }
+  const fwdX = Math.sin(car.state.yaw);
+  const fwdZ = Math.cos(car.state.yaw);
+  const vx = fwdX * car.state.speed;
+  const vz = fwdZ * car.state.speed;
+  const lateral = Math.max(0, vx * nx + vz * nz);
+  const along = Math.abs(vx * t.x + vz * t.z);
+  let scrapeLevel = along > 2.5 ? 0.35 + 0.6 * Math.min(along / 40, 1) : 0;
+  scrapeLevel = Math.min(1, scrapeLevel + Math.min(lateral / MAX_SPEED, 1) * 0.15);
+
+  wallDebug.contact = true;
+  wallDebug.lateral = Number(lateral.toFixed(2));
+  wallDebug.along = Number(along.toFixed(2));
+  wallDebug.scrapeLevel = Number(scrapeLevel.toFixed(3));
+
+  if (!wallContact) {
+    wallContact = true;
+    wallDebug.contacts++;
+    if (lateral >= HIT_MIN_LATERAL) {
+      const intensity = Math.min(1, (lateral - HIT_MIN_LATERAL) / (MAX_SPEED * 0.65 - HIT_MIN_LATERAL));
+      wallDebug.hitContacts++;
+      if (lateral >= 22) wallDebug.headOnHits++;
+      else wallDebug.glancingHits++;
+      wallDebug.lastHitLateral = Number(lateral.toFixed(2));
+      wallDebug.lastHitIntensity = Number(intensity.toFixed(3));
+      audio.playHit(intensity);
+    } else {
+      wallDebug.scrapeOnlyContacts++;
+    }
+  }
+  audio.setScrape(scrapeLevel > 0.02, scrapeLevel);
+}
+
+function stepSimulation(dt) {
+  const racing = race.state === 'racing';
+  const rawInput = racing ? input.readRawInput() : ZERO_INPUT;
+  const info = physics.updatePhysics(dt, rawInput);
+  updateWallAudio(info, racing);
   car.syncMesh(dt);
   return info;
 }
@@ -306,7 +381,6 @@ function refreshHud() {
 }
 
 const clock = new THREE.Clock();
-let countdownLabel = '';
 
 function animate() {
   requestAnimationFrame(animate);
@@ -322,19 +396,11 @@ function animate() {
     race.countdownTimer -= dt;
     const n = Math.ceil(race.countdownTimer - 0.2);
     if (race.countdownTimer > 0.2) {
-      const label = `${Math.max(n, 1)}`;
-      ui.setCountdownText(label);
-      if (label !== countdownLabel) {
-        countdownLabel = label;
-        audio.countdownBeep();
-      }
+      ui.setCountdownText(`${Math.max(n, 1)}`);
     } else {
       // Start racing immediately; the racing branch hides GO! shortly after.
       ui.setCountdownText('GO!');
-      if (countdownLabel !== 'GO!') {
-        countdownLabel = 'GO!';
-        audio.goBeep();
-      }
+      audio.playGo();
       race.state = 'racing';
       race.goTimer = dt;
     }

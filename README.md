@@ -21,7 +21,7 @@ https://ankitnegi-dev.github.io/Car-Racing/
 
 ## Run
 
-No build or `npm install` is required. Three.js is vendored under `assets/vendor/three/`, and the Phase 2 CC0 HDRI and PBR textures are under `assets/`.
+No build or `npm install` is required. Three.js is vendored under `assets/vendor/three/`, the Phase 2 CC0 HDRI and PBR textures are under `assets/`, and the recorded CC0 race sounds are under `assets/audio/`.
 
 ```bash
 # from the repository root
@@ -36,6 +36,6 @@ Open http://localhost:8000/ in a desktop browser. Any static HTTP server works. 
 - Phase 0B: Dusk Valley layout and dressing (sky, terrain, city, forest, bridge, tunnel), graphics presets and FPS counter.
 - Phase 1: procedural GT car, asphalt textures, raised kerbs, start line and truss gantry.
 - Phase 2: CC0 HDRI environment lighting and PBR materials for the car, road, gantry and plinths, plus a loading screen and shader precompile.
-- Sound: Web Audio engine note that rises with speed, tyre skid, wall impact and countdown beeps, toggled with M.
+- Sound: recorded CC0 engine loops crossfaded across six simulated gears (with pitch rise and shift drops), separate throttle on and off tone, tyre skid, wall hit and scrape, and countdown / GO signals. Playback uses Web Audio and is toggled with `M`.
 
 Benchmarks, handling checks and browser verification details are in [docs/performance.md](docs/performance.md). Asset sources and licences are in [CREDITS.md](CREDITS.md).

@@ -36,7 +36,7 @@ All race sounds are edited from recorded CC0 1.0 files downloaded from Freesound
 Freesound releases these recorded uploads under CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ . The trimmed and looped edits above remain CC0.
 
 ## Game art and audio
-Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everything else is generated at runtime in code:
+Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everything else is generated at runtime in code unless listed in the audio table:
 
 - Procedural track geometry and mixed PBR materials (Phases 1-2): raised 3D red/white kerb ribbons in the original 1.5 u curb footprint; 16x2 checkered start line; box-truss start gantry with concrete plinths, hazard sleeves, light rail and red beacons. Phase 2 maps the road with `asphalt_pit_lane` diffuse/normal/ARM tiles (lane markings composited over the diffuse), the gantry truss with `blue_metal_plate` and the plinths with `concrete_floor_worn_001` using world-projected UVs. Code: `src/track-detail.js`, `src/assets.js`. Track spline, samples, lookup and checkpoints stay in `src/track.js`.
 - Dusk-into-night sky dome shader (bands, stars, horizon glow), ground plane, sun/shadows, hemisphere/fill lighting and distance fog: `src/scene.js`.
@@ -48,12 +48,12 @@ Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everyth
 - Bridge and tunnel structures: deck, piers, pylons, railings, lamps, tiled tunnel liner, hazard bands, ceiling fixtures and "DUSK TUNNEL" portal sign, all with procedural canvas textures: `src/dressing-structures.js`.
 - Signage (all canvas-drawn textures on instanced geometry): braking-distance boards (100 m / 50 m / 25 m before T1, Esses, Hairpin, Top-left, Bottom-left), left/right corner chevron arrows, 7 fictional-brand billboards (VOLTIC, APEX, NOVA, ORBITAL, DUSK FM, HALO, TURBINE), hairpin approach and apex boards, start gantry banner and start lights: `src/signage.js`.
 - Graphics presets (Low / Medium / High) and orchestration of the above: `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`.
-- Sound playback: synthesized at runtime in `src/audio.js`.
+- Sound playback: Web Audio in `src/audio.js` plays the recorded CC0 files under `assets/audio/` (listed above). Four engine loops crossfade by RPM across six simulated gears, with a bright throttle-on path and low-passed throttle-off path, a skid loop with smooth fade, wall hit one-shot plus scrape loop, and countdown / GO signals.
 - Favicon (`assets/favicon.svg`): original SVG speedometer drawn for this project (in-house, not third-party).
 - Top-down layout preview (`docs/track-layout.png`): rendered from the runtime track spline/sample data for Phase 0B review.
 - README screenshot (`docs/screenshot.png`): captured from the running game (original, in-house).
 
-CC0 assets from Poly Haven, ambientCG or Kenney added in later phases will be listed here with source URLs and licence, following the Phase 2 table above.
+CC0 assets added in later phases will be listed here with source URLs and licence, following the tables above.
 
 ## Development and test tooling (not shipped with the game)
 - `tools/` uses `playwright-core` (Apache-2.0) to drive the locally installed Chromium for automated browser checks and screenshots.
