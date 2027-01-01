@@ -310,17 +310,17 @@ function lockEnv(mat, intensity) {
   return mat;
 }
 
-function makeMaterials() {
+function makeMaterials(paintColor = 0xb0111d) {
   // All clearcoat paints/glass/carbon/calipers use DoubleSide so they share a
   // single compiled shader variant; the closed meshes render the same as with
   // FrontSide and save a second cold-compile program.
-  const redPaint = {
-    color: 0xb0111d, metalness: 0.55, roughness: 0.3,
+  const paint = {
+    color: paintColor, metalness: 0.55, roughness: 0.3,
     clearcoat: 1.0, clearcoatRoughness: 0.035, side: THREE.DoubleSide,
   };
   return {
-    paint: lockEnv(new THREE.MeshPhysicalMaterial(redPaint), 1.25),
-    paintDS: lockEnv(new THREE.MeshPhysicalMaterial({ ...redPaint }), 1.25),
+    paint: lockEnv(new THREE.MeshPhysicalMaterial(paint), 1.25),
+    paintDS: lockEnv(new THREE.MeshPhysicalMaterial({ ...paint }), 1.25),
     carbon: lockEnv(new THREE.MeshPhysicalMaterial({
       color: 0x121418, metalness: 0.4, roughness: 0.38,
       clearcoat: 0.85, clearcoatRoughness: 0.07, side: THREE.DoubleSide,
@@ -439,8 +439,8 @@ function buildCaliperGeo(halfW, side) {
   return g;
 }
 
-export function buildCarModel() {
-  const mats = makeMaterials();
+export function buildCarModel({ paintColor = 0xb0111d } = {}) {
+  const mats = makeMaterials(paintColor);
   const buckets = {};
 
   addTo(buckets, 'paint', buildLoft(HULL_SECTIONS, 24));
