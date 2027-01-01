@@ -223,11 +223,49 @@
       border-color: #ffd75e;
     }
 
+    .choice-row {
+      margin-top: 12px;
+    }
+
     .preset-blurb {
       color: #8fa0b5;
       font-size: 13px;
       margin-top: 9px;
       min-height: 18px;
+    }
+
+    .results {
+      margin: 16px auto 4px;
+      border-collapse: collapse;
+      min-width: 420px;
+      color: #dbe2ec;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .results th,
+    .results td {
+      padding: 6px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: left;
+    }
+
+    .results th {
+      color: #8fa0b5;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .results td:first-child,
+    .results th:first-child {
+      text-align: center;
+      width: 34px;
+    }
+
+    .results tr.you td {
+      color: #ffd75e;
+      font-weight: 600;
     }
 
     #fps-chip {
@@ -303,6 +341,7 @@
 
   <!-- HUD (countdown, racing and finished states) -->
   <div id="hud" class="hidden">
+    <div class="hud-chip hidden" id="hud-pos">Pos 1 / 4</div>
     <div class="hud-chip" id="hud-lap">Lap 1 / 3</div>
     <div class="hud-chip" id="hud-time">Time 0:00.000</div>
     <div class="hud-chip" id="hud-best">Best --:--.---</div>
@@ -331,13 +370,24 @@
   <div id="menu" class="overlay hidden">
     <div class="panel">
       <h1>3D CAR RACING</h1>
-      <p class="subtitle">Time Trial: 3 Laps</p>
+      <p class="subtitle" id="menu-subtitle">Time Trial: 3 Laps</p>
       <p id="start-prompt" class="prompt blink hidden">Press Enter to Start</p>
       <p class="controls">
         Steer: &#8592; &#8594; or A / D &nbsp;&bull;&nbsp;
         Throttle: &#8593; or W &nbsp;&bull;&nbsp;
         Brake / Reverse: &#8595; or S
       </p>
+      <div class="preset-row choice-row" id="mode-row" role="group" aria-label="Race mode">
+        <span class="preset-label">Mode</span>
+        <button type="button" class="preset-btn active" data-mode="trial" tabindex="-1">Time Trial</button>
+        <button type="button" class="preset-btn" data-mode="race" tabindex="-1">Race</button>
+      </div>
+      <div class="preset-row choice-row hidden" id="difficulty-row" role="group" aria-label="Difficulty">
+        <span class="preset-label">Difficulty</span>
+        <button type="button" class="preset-btn" data-difficulty="easy" tabindex="-1">Easy</button>
+        <button type="button" class="preset-btn active" data-difficulty="medium" tabindex="-1">Medium</button>
+        <button type="button" class="preset-btn" data-difficulty="hard" tabindex="-1">Hard</button>
+      </div>
       <div class="preset-row" id="preset-row" role="group" aria-label="Graphics preset">
         <span class="preset-label">Graphics</span>
         <button type="button" class="preset-btn" data-preset="low" tabindex="-1">Low</button>
@@ -360,7 +410,14 @@
       <h1>RACE FINISHED</h1>
       <p class="subtitle" id="final-total">Total Time --:--.---</p>
       <p class="subtitle" id="final-best">Best Lap --:--.---</p>
+      <table class="results hidden" id="results-table">
+        <thead>
+          <tr><th>Pos</th><th>Driver</th><th>Total</th><th>Best Lap</th></tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
       <p class="prompt blink">Press Enter to Race Again</p>
+      <button type="button" class="preset-btn hidden" id="change-mode" tabindex="-1">Change Mode</button>
     </div>
   </div>
 

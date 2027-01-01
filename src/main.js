@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { TOTAL_LAPS, NUM_CHECKPOINTS, CP_WINDOW, WALL_MARGIN, MAX_SPEED } from './config.js';
 import { createScene } from './scene.js';
-import { createUI } from './ui.js';
+import { createUI, formatTime } from './ui.js';
 import { createTrack } from './track.js';
 import { createCar } from './car.js';
 import { createPhysics } from './physics.js';
 import { createCameraRig } from './camera.js';
 import { createRace } from './race.js';
+import { createOpponents } from './opponents.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createSoundPanel } from './sound-panel.js';
@@ -54,8 +55,85 @@ const track = createTrack(scene, assets.textures);
 const car = createCar(scene);
 const physics = createPhysics(car.state, track);
 const cameraRig = createCameraRig(camera, car.state);
-const raceCtl = createRace({ car, track, cameraRig, ui });
+const opponents = createOpponents({ scene, track });
+const raceCtl = createRace({
+  car, track, cameraRig, ui, opponents, getResults: () => buildResults(),
+});
 const race = raceCtl.race;
+let lastResultsKey = '';
+
+function buildStandings() {
+  const entries = [{
+    isPlayer: true,
+    name: 'You',
+    finished: race.state === 'finished',
+    finishTime: race.finishedTime,
+    progress: race.progressDistance,
+    currentLap: race.currentLap,
+    bestLap: race.bestLap,
+  }];
+  if (race.mode === 'race') {
+    for (const e of opponents.getEntries()) {
+      entries.push({
+        isPlayer: false,
+        name: e.name,
+        finished: e.finished,
+        finishTime: e.finishTime,
+        progress: e.unwrapped,
+        currentLap: e.currentLap,
+        bestLap: e.bestLap,
+      });
+    }
+  }
+  entries.sort((a, b) => {
+    if (a.finished && b.finished) {
+      const at = a.finishTime === null || a.finishTime === undefined ? Infinity : a.finishTime;
+      const bt = b.finishTime === null || b.finishTime === undefined ? Infinity : b.finishTime;
+      return at - bt;
+    }
+    if (a.finished !== b.finished) return a.finished ? -1 : 1;
+    return b.progress - a.progress;
+  });
+  for (let i = 0; i < entries.length; i++) entries[i].position = i + 1;
+  return entries;
+}
+
+function buildResults() {
+  return buildStandings().map((e) => ({
+    position: e.position,
+    name: e.name,
+    isPlayer: e.isPlayer,
+    totalText: e.finished && e.finishTime !== null && e.finishTime !== undefined
+      ? formatTime(e.finishTime) : '--:--.---',
+    bestText: formatTime(e.bestLap),
+  }));
+}
+
+function refreshFinishedResults() {
+  if (race.mode !== 'race' || race.state !== 'finished') return;
+  const rows = buildResults();
+  const key = rows.map((r) => `${r.position}|${r.name}|${r.totalText}|${r.bestText}`).join(';');
+  if (key === lastResultsKey) return;
+  lastResultsKey = key;
+  ui.updateResults(rows);
+}
+
+function selectMode(mode) {
+  raceCtl.setMode(mode);
+  ui.setMenuMode(race.mode);
+  if (race.state === 'menu') {
+    lastResultsKey = '';
+    raceCtl.resetRace();
+  }
+}
+
+function selectDifficulty(key) {
+  raceCtl.setDifficulty(key);
+  ui.setDifficultyUI(race.difficulty);
+}
+
+ui.setMenuMode(race.mode);
+ui.setDifficultyUI(race.difficulty);
 const audio = createAudio();
 audio.preload().catch(() => {});
 let gameReady = false;
@@ -121,7 +199,9 @@ function applyPreset(id, { silent = false } = {}) {
   const p = getPreset(id);
   currentPreset = p;
   applyRendererQuality(p);
-  car.blobShadow.visible = !!(p.blobShadow && !p.shadows);
+  const blob = !!(p.blobShadow && !p.shadows);
+  car.blobShadow.visible = blob;
+  opponents.setBlobShadow(blob);
   dressing.applyPreset(p);
   ui.setPresetUI(p);
   perf.reset();
@@ -129,9 +209,45 @@ function applyPreset(id, { silent = false } = {}) {
   return p;
 }
 
+function handleCarContact(ev) {
+  if (!ev) return;
+  if (ev.involvesPlayer) {
+    audio.playHit(ev.intensity);
+    return;
+  }
+  const states = [car.state, ...opponents.list.map((o) => o.state)];
+  const a = states[ev.a];
+  const b = states[ev.b];
+  if (!a || !b) return;
+  const mx = (a.pos.x + b.pos.x) * 0.5;
+  const mz = (a.pos.z + b.pos.z) * 0.5;
+  const dist = Math.hypot(mx - car.state.pos.x, mz - car.state.pos.z);
+  const near = 1 - dist / 95;
+  if (near > 0.05) audio.playHit(ev.intensity * 0.45 * Math.min(1, near));
+}
+
 ui.onPresetClick((id) => {
   if (!gameReady) return;
   if (id && id !== currentPreset.id) applyPreset(id);
+});
+
+ui.onModeClick((mode) => {
+  if (!gameReady || race.state !== 'menu') return;
+  selectMode(mode);
+});
+
+ui.onDifficultyClick((key) => {
+  if (!gameReady) return;
+  selectDifficulty(key);
+});
+
+ui.onChangeMode(() => {
+  if (!gameReady || race.state !== 'finished') return;
+  race.state = 'menu';
+  lastResultsKey = '';
+  ui.showMenu();
+  raceCtl.resetRace();
+  audio.stopPreview();
 });
 window.addEventListener('keydown', (e) => {
   if (!gameReady) return;
@@ -183,6 +299,22 @@ if (params.has('debug')) {
     startCountdown: () => { raceCtl.startCountdown(); audio.startCountdown(); },
     resetRace: () => raceCtl.resetRace(),
     resetCarToStart: () => raceCtl.resetCarToStart(),
+    setMode: (mode) => { selectMode(mode); return race.mode; },
+    setDifficulty: (key) => { selectDifficulty(key); return race.difficulty; },
+    getOpponents: () => opponents.getDebugInfo(),
+    getStandings: () => buildStandings().map((e) => ({
+      position: e.position,
+      name: e.name,
+      isPlayer: e.isPlayer,
+      finished: e.finished,
+      finishTime: e.finishTime,
+      currentLap: e.currentLap,
+      bestLap: e.bestLap,
+      progress: Number(e.progress.toFixed(2)),
+    })),
+    getResults: () => buildResults(),
+    placeOpponent: (i, sample, lateral = 0, yawOffset = 0, speed = 0) =>
+      opponents.debugPlace(i, sample, lateral, yawOffset, speed),
     getOffTrack: () => physics.isOffTrack(),
     getShadow: () => ({
       sun: sun.position.toArray(),
@@ -354,24 +486,60 @@ function updateWallAudio(info, racing) {
   audio.setScrape(scrapeLevel > 0.02, scrapeLevel);
 }
 
-function stepSimulation(dt) {
-  const racing = race.state === 'racing';
-  const rawInput = racing ? input.readRawInput() : ZERO_INPUT;
-  const info = physics.updatePhysics(dt, rawInput);
-  updateWallAudio(info, racing);
+function stepCountdown(dt) {
+  physics.updatePhysics(dt, ZERO_INPUT);
+  if (race.mode === 'race') {
+    opponents.coast(dt, { raceTime: 0, playerState: car.state, onContact: handleCarContact });
+  }
   car.syncMesh(dt);
-  return info;
+  updateWallAudio(null, false);
+}
+
+function stepFinished(dt) {
+  physics.updatePhysics(dt, ZERO_INPUT);
+  if (race.mode === 'race') {
+    race.finishClock += dt;
+    opponents.step(dt, {
+      raceTime: race.raceTime + race.finishClock,
+      racing: true,
+      playerState: car.state,
+      onContact: handleCarContact,
+    });
+  }
+  car.syncMesh(dt);
+  updateWallAudio(null, false);
+  refreshFinishedResults();
 }
 
 // Shared by the main loop and the ?debug test driver.
 function stepRacing(dt) {
   race.raceTime += dt;
-  const info = stepSimulation(dt);
+  let info = physics.updatePhysics(dt, input.readRawInput());
+  if (race.mode === 'race') {
+    const after = opponents.step(dt, {
+      raceTime: race.raceTime,
+      racing: true,
+      playerState: car.state,
+      onContact: handleCarContact,
+    });
+    if (after) info = after;
+  }
+  updateWallAudio(info, true);
+  car.syncMesh(dt);
   raceCtl.updateCheckpoints(info.index);
   return info;
 }
 
 function refreshHud() {
+  const showPosition = race.mode === 'race';
+  let position = null;
+  let totalCars = null;
+  if (showPosition) {
+    const standings = buildStandings();
+    totalCars = standings.length;
+    const me = standings.find((e) => e.isPlayer);
+    position = me ? me.position : null;
+  }
   ui.updateHud({
     currentLap: race.currentLap,
     totalLaps: TOTAL_LAPS,
@@ -379,6 +547,9 @@ function refreshHud() {
     bestLap: race.bestLap,
     speedUnits: car.state.speed,
     offTrack: race.state === 'racing' && physics.isOffTrack(),
+    showPosition,
+    position,
+    totalCars,
   });
 }
 
@@ -406,7 +577,7 @@ function animate() {
       race.state = 'racing';
       race.goTimer = dt;
     }
-    stepSimulation(dt); // settled car, inputs frozen
+    stepCountdown(dt); // settled car, inputs frozen
     if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   } else if (race.state === 'racing') {
@@ -421,16 +592,30 @@ function animate() {
     if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   } else if (race.state === 'finished') {
-    stepSimulation(dt);
+    stepFinished(dt);
     if (!freeCam) cameraRig.updateChase(dt);
     refreshHud();
   }
 
+  const opponentAudio = race.mode === 'race'
+    ? opponents.list.map((op) => ({
+      x: op.state.pos.x,
+      z: op.state.pos.z,
+      speed: op.state.speed,
+      throttle: race.state === 'racing' && op.input.throttle,
+      state: race.state === 'finished'
+        ? (op.progress.finished ? 'finished' : 'racing')
+        : race.state,
+    }))
+    : [];
   audio.update(dt, {
     state: race.state,
     speed: car.state.speed,
     steer: car.state.steer,
     throttle: race.state === 'racing' && input.readRawInput().throttle,
+    x: car.state.pos.x,
+    z: car.state.pos.z,
+    opponents: opponentAudio,
   });
 
   if (freeCam) {
