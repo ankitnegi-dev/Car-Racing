@@ -11,6 +11,7 @@ import { createCameraRig } from './camera.js';
 import { createRace } from './race.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
+import { createSoundPanel } from './sound-panel.js';
 import { createDressing } from './dressing.js';
 import { PRESETS, PRESET_ORDER, DEFAULT_PRESET, getPreset } from './presets.js';
 import { loadAssets, applyEnvironment } from './assets.js';
@@ -273,6 +274,7 @@ if (params.has('debug')) {
       defaultEnvIntensity: ENV_DEFAULT_INTENSITY,
     }),
   };
+  createSoundPanel({ audio });
 }
 
 // Read input only while racing, then step physics and sync the car mesh.

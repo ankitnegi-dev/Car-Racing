@@ -28,7 +28,7 @@ No build or `npm install` is required. Three.js is vendored under `assets/vendor
 python -m http.server 8000
 ```
 
-Open http://localhost:8000/ in a desktop browser. Any static HTTP server works. Opening `index.html` through `file://` shows a load error because browsers block ES modules on that protocol.
+Open http://localhost:8000/ in a desktop browser. Any static HTTP server works. Opening `index.html` through `file://` shows a load error because browsers block ES modules on that protocol. Add `?debug` to the URL for the sound test panel and debug hooks.
 
 ## Phases
 
