@@ -18,6 +18,23 @@ All Phase 2 assets are bundled locally under `assets/` with no runtime CDN or ne
 
 Files were fetched from Poly Haven's public download host (`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rooftop_night_2k.hdr` and `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<asset>/<asset>_<map>_1k.jpg`). The HDR MD5 is `966095e85f971fbc00aeb67e7d60d1c9`.
 
+## CC0 audio (recorded Freesound samples)
+All race sounds are edited from recorded CC0 1.0 files downloaded from Freesound on 2026-12-31. The recordings were decoded from Freesound HQ preview MP3s, trimmed, level-normalised and (for loops) crossfaded into seamless 32 kHz mono WAVs under `assets/audio/`; no sound is synthesized. Total audio assets: 992,396 bytes (969.1 KiB) across 9 files.
+
+| Game file | Original recording | Creator | Processing | Source | Licence |
+|---|---|---|---|---|---|
+| `assets/audio/engine-idle.wav` (163,244 bytes) | SFX_Car_Engine_Outside_Idle.wav | GiocoSound | 2.55 s loop, 0.18 s crossfade | https://freesound.org/people/GiocoSound/sounds/401552/ | CC0 1.0 |
+| `assets/audio/engine-low.wav` (112,044 bytes) | SFX_Car_Engine_Outside_RPMLow.wav | GiocoSound | 1.75 s loop, 0.16 s crossfade | https://freesound.org/people/GiocoSound/sounds/401556/ | CC0 1.0 |
+| `assets/audio/engine-med.wav` (144,044 bytes) | SFX_Car_Engine_Outside_RPMMed.wav | GiocoSound | 2.25 s loop, 0.20 s crossfade | https://freesound.org/people/GiocoSound/sounds/401555/ | CC0 1.0 |
+| `assets/audio/engine-high.wav` (105,644 bytes) | SFX_Car_Engine_Outside_RPMHigh.wav | GiocoSound | 1.65 s loop, 0.16 s crossfade | https://freesound.org/people/GiocoSound/sounds/401551/ | CC0 1.0 |
+| `assets/audio/skid.wav` (96,044 bytes) | Chrysler LHS tire squeal 04 (04-25-2009).wav | audible-edge | 1.50 s loop, 0.20 s crossfade | https://freesound.org/people/audible-edge/sounds/71739/ | CC0 1.0 |
+| `assets/audio/scrape.wav` (128,044 bytes) | S023_Metal_Rail_Scrape_Mono.wav | Pól | 2.00 s loop, 0.20 s crossfade | https://freesound.org/people/P%C3%B3l/sounds/385939/ | CC0 1.0 |
+| `assets/audio/hit.wav` (17,964 bytes) | Fast Collision | qubodup | 0.28 s one-shot, edge fades | https://freesound.org/people/qubodup/sounds/332056/ | CC0 1.0 |
+| `assets/audio/countdown.wav` (160,044 bytes) | S001_Countdown_Signal.wav | Pól | 0.00 to 2.50 s slice, three beeps | https://freesound.org/people/P%C3%B3l/sounds/385928/ | CC0 1.0 |
+| `assets/audio/go.wav` (65,324 bytes) | S001_Countdown_Signal.wav | Pól | 2.98 to 4.00 s slice, GO signal | https://freesound.org/people/P%C3%B3l/sounds/385928/ | CC0 1.0 |
+
+Freesound releases these recorded uploads under CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ . The trimmed and looped edits above remain CC0.
+
 ## Game art and audio
 Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everything else is generated at runtime in code:
 
@@ -31,7 +48,7 @@ Phase 2 adds the Poly Haven CC0 HDRI and PBR texture files listed above. Everyth
 - Bridge and tunnel structures: deck, piers, pylons, railings, lamps, tiled tunnel liner, hazard bands, ceiling fixtures and "DUSK TUNNEL" portal sign, all with procedural canvas textures: `src/dressing-structures.js`.
 - Signage (all canvas-drawn textures on instanced geometry): braking-distance boards (100 m / 50 m / 25 m before T1, Esses, Hairpin, Top-left, Bottom-left), left/right corner chevron arrows, 7 fictional-brand billboards (VOLTIC, APEX, NOVA, ORBITAL, DUSK FM, HALO, TURBINE), hairpin approach and apex boards, start gantry banner and start lights: `src/signage.js`.
 - Graphics presets (Low / Medium / High) and orchestration of the above: `src/presets.js`, `src/dressing.js`, `src/dressing-utils.js`.
-- Web Audio sound (engine note that follows speed, tyre skid, wall impact, countdown and start beeps): synthesized at runtime in `src/audio.js`; no audio files are bundled.
+- Sound playback: synthesized at runtime in `src/audio.js`.
 - Favicon (`assets/favicon.svg`): original SVG speedometer drawn for this project (in-house, not third-party).
 - Top-down layout preview (`docs/track-layout.png`): rendered from the runtime track spline/sample data for Phase 0B review.
 - README screenshot (`docs/screenshot.png`): captured from the running game (original, in-house).
