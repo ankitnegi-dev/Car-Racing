@@ -251,6 +251,7 @@ export function createAudio() {
   let previewEngine = null;
   let aiEngines = [];
   let aiTelemetry = [];
+  let aiVoicesActive = false;
   let previewSkidFader = null;
   let previewScrapeFader = null;
   let skidFader = null;
@@ -346,8 +347,11 @@ export function createAudio() {
 
     gameEngine = createEngineVoice(ctx, buffers, gameBus);
     previewEngine = createEngineVoice(ctx, buffers, previewBus);
-    aiEngines = [0, 1, 2].map(() => createEngineVoice(ctx, buffers, gameBus));
-    aiTelemetry = aiEngines.map(() => ({ distance: 0, level: 0, falloff: 0, state: 'menu', gear: 0 }));
+    // Opponent engine voices are created lazily the first time Race mode
+    // supplies opponents, so Time Trial never builds or schedules them.
+    aiEngines = [];
+    aiTelemetry = [];
+    aiVoicesActive = false;
 
     const makeLoop = (key, destination) => {
       const source = ctx.createBufferSource();
@@ -370,6 +374,13 @@ export function createAudio() {
     const previewScrape = makeLoop('scrape', previewBus);
     previewSkidFader = createFader(previewSkid.gain.gain, SKID_FADE, () => ctx.currentTime);
     previewScrapeFader = createFader(previewScrape.gain.gain, SCRAPE_FADE, () => ctx.currentTime);
+  }
+
+  function ensureAiEngines(count) {
+    while (aiEngines.length < count) {
+      aiEngines.push(createEngineVoice(ctx, buffers, gameBus));
+      aiTelemetry.push({ distance: 0, level: 0, falloff: 0, state: 'menu', gear: 0 });
+    }
   }
 
   function playBuffer(destination, key, gainValue, rate = 1) {
@@ -668,38 +679,48 @@ export function createAudio() {
       level: engineLevel,
     });
 
-    for (let i = 0; i < aiEngines.length; i++) {
-      const opp = opponents[i];
-      if (!opp) {
-        aiEngines[i].update(dt, { rpm: IDLE_RPM, throttle: false, level: 0 });
-        aiTelemetry[i] = { distance: 0, level: 0, falloff: 0, state: 'none', gear: 0 };
-        continue;
+    if (opponents.length > 0) {
+      ensureAiEngines(opponents.length);
+      aiVoicesActive = true;
+      for (let i = 0; i < opponents.length; i++) {
+        const opp = opponents[i];
+        if (!opp) {
+          aiEngines[i].update(dt, { rpm: IDLE_RPM, throttle: false, level: 0 });
+          aiTelemetry[i] = { distance: 0, level: 0, falloff: 0, state: 'none', gear: 0 };
+          continue;
+        }
+        const oppState = opp.state || state;
+        const dx = (opp.x || 0) - x;
+        const dz = (opp.z || 0) - z;
+        const dist = Math.hypot(dx, dz);
+        const near = clamp01(1 - dist / AI_HEAR_RANGE);
+        const falloff = Math.pow(near, 1.5);
+        const oppGear = computeGear(opp.speed || 0);
+        const ratio = Math.min(Math.abs(opp.speed || 0) / MAX_SPEED, 1);
+        let base = 0;
+        if (oppState === 'countdown') base = 0.34;
+        else if (oppState === 'racing') base = 0.86 + 0.14 * ratio;
+        else if (oppState === 'finished') base = 0.2;
+        const level = AI_ENGINE_LEVEL * falloff * base;
+        aiEngines[i].update(dt, {
+          rpm: oppGear.rpm,
+          throttle: oppState === 'racing' && !!opp.throttle,
+          level,
+        });
+        aiTelemetry[i] = {
+          distance: Number(dist.toFixed(2)),
+          level: Number(level.toFixed(4)),
+          falloff: Number(falloff.toFixed(3)),
+          state: oppState,
+          gear: oppGear.gear,
+        };
       }
-      const oppState = opp.state || state;
-      const dx = (opp.x || 0) - x;
-      const dz = (opp.z || 0) - z;
-      const dist = Math.hypot(dx, dz);
-      const near = clamp01(1 - dist / AI_HEAR_RANGE);
-      const falloff = Math.pow(near, 1.5);
-      const oppGear = computeGear(opp.speed || 0);
-      const ratio = Math.min(Math.abs(opp.speed || 0) / MAX_SPEED, 1);
-      let base = 0;
-      if (oppState === 'countdown') base = 0.34;
-      else if (oppState === 'racing') base = 0.86 + 0.14 * ratio;
-      else if (oppState === 'finished') base = 0.2;
-      const level = AI_ENGINE_LEVEL * falloff * base;
-      aiEngines[i].update(dt, {
-        rpm: oppGear.rpm,
-        throttle: oppState === 'racing' && !!opp.throttle,
-        level,
-      });
-      aiTelemetry[i] = {
-        distance: Number(dist.toFixed(2)),
-        level: Number(level.toFixed(4)),
-        falloff: Number(falloff.toFixed(3)),
-        state: oppState,
-        gear: oppGear.gear,
-      };
+    } else if (aiVoicesActive) {
+      aiVoicesActive = false;
+      for (let i = 0; i < aiEngines.length; i++) {
+        aiEngines[i].silence();
+        aiTelemetry[i] = { distance: 0, level: 0, falloff: 0, state: 'none', gear: 0 };
+      }
     }
 
     const steerAmt = clamp01((Math.abs(steer) - 0.48) / 0.52);
