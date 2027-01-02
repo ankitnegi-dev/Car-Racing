@@ -17,15 +17,15 @@ A scripted live bot completed three laps in 2:08.948 using the real game loop an
 
 ### Race mode
 
-Headed Chromium, 1920x1080, laptop plugged in, Medium difficulty, full 3-lap race against three AI opponents, one run per preset after the opponent rendering and AI audio optimizations. Sustained FPS is from an independent requestAnimationFrame sampler; the finish meter is the in-game 500 ms FPS readout when the player crosses the line.
+Paired benchmark on the RTX 2050, headed Chromium at 1920x1080, laptop plugged in and charging, Windows Balanced power plan, other user applications closed. Baseline `a538b1e` and current `main` were served in the same browser session, alternating run order, with Medium difficulty and three AI opponents. Each preset has 3 runs per build; each run samples three 5-second driving windows after a warm-up, and FPS is computed from all frames in the 15-second run using an independent requestAnimationFrame sampler.
 
-| Preset | Sustained FPS | In-game finish FPS | p99 frame | Grid draw calls |
+| Preset | Before median FPS (min–max) | After median FPS (min–max) | Change | Grid draw calls before → after |
 |---|---:|---:|---:|---:|
-| Low | 132.03 | 118 | 14.4 ms | 181 |
-| Medium | 99.09 | 90 | 21.4 ms | 204 |
-| High | 112.43 | 111 | 20.4 ms | 243 |
+| Low | 141.15 (140.09–141.55) | 143.48 (143.42–143.69) | +1.7% | 279 → 181 |
+| Medium | 112.23 (106.51–112.71) | 132.09 (123.09–137.76) | +17.7% | 302 → 204 |
+| High | 112.83 (109.82–118.21) | 133.70 (127.58–136.17) | +18.5% | 341 → 243 |
 
-Grid draw calls dropped by 98 per preset from the pre-optimization counts (279 / 302 / 341): each opponent body is merged into six material-grouped draws, and all opponent wheels share four instanced draws. All runs reported no console, page or request errors.
+The Low preset is capped near the 144 Hz display refresh in both builds. Grid draw calls drop by 98 per preset: each opponent body is merged into six material-grouped draws and all opponent wheels share four instanced draws. All runs reported no console, page or request errors and rendered via ANGLE Direct3D11 on the NVIDIA GeForce RTX 2050.
 
 ## Cold boot
 
