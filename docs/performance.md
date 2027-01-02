@@ -15,6 +15,18 @@ The display was capped at about 144 Hz, so these runs sit near the refresh limit
 
 A scripted live bot completed three laps in 2:08.948 using the real game loop and keyboard input. Lap times were 42.938, 43.026 and 42.985 s, with 0 off-track frames and 0 errors.
 
+### Race mode
+
+Headed Chromium, 1920x1080, laptop plugged in, Medium difficulty, full 3-lap race against three AI opponents, one run per preset after the opponent rendering and AI audio optimizations. Sustained FPS is from an independent requestAnimationFrame sampler; the finish meter is the in-game 500 ms FPS readout when the player crosses the line.
+
+| Preset | Sustained FPS | In-game finish FPS | p99 frame | Grid draw calls |
+|---|---:|---:|---:|---:|
+| Low | 132.03 | 118 | 14.4 ms | 181 |
+| Medium | 99.09 | 90 | 21.4 ms | 204 |
+| High | 112.43 | 111 | 20.4 ms | 243 |
+
+Grid draw calls dropped by 98 per preset from the pre-optimization counts (279 / 302 / 341): each opponent body is merged into six material-grouped draws, and all opponent wheels share four instanced draws. All runs reported no console, page or request errors.
+
 ## Cold boot
 
 Protocol: headed 1920x1080, a fresh Chromium profile per run, `--force_high_performance_gpu`, `?debug&preset=X`. Boot time is measured from navigation start until the prompt is unlocked and the main thread is free to run the next frame.
