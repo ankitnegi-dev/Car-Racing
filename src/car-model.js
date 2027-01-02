@@ -439,8 +439,7 @@ function buildCaliperGeo(halfW, side) {
   return g;
 }
 
-export function buildCarModel({ paintColor = 0xb0111d } = {}) {
-  const mats = makeMaterials(paintColor);
+function buildBodyBuckets() {
   const buckets = {};
 
   addTo(buckets, 'paint', buildLoft(HULL_SECTIONS, 24));
@@ -549,6 +548,13 @@ export function buildCarModel({ paintColor = 0xb0111d } = {}) {
     addTo(buckets, 'stripe', buildStripe(zsOf(ROOF_Z0, ROOF_Z1, 9), xL, xR, roofTop, 0.006));
   }
 
+  return buckets;
+}
+
+export function buildCarModel({ paintColor = 0xb0111d } = {}) {
+  const mats = makeMaterials(paintColor);
+  const buckets = buildBodyBuckets();
+
   const group = new THREE.Group();
   group.name = 'car';
   for (const key of Object.keys(buckets)) {
@@ -634,4 +640,177 @@ export function buildCarModel({ paintColor = 0xb0111d } = {}) {
     frontPivots,
     stats: { meshes, triangles: Math.round(triangles) },
   };
+}
+
+// Lightweight opponent car model: the same body geometry and silhouette as the
+// player car, merged into a handful of material-grouped meshes (paint/dark/
+// glass/lights plus one combined roundel decal). Wheels are instanced separately
+// by opponent-wheels.js so all three opponents share four wheel draw calls.
+let opponentResources = null;
+function getOpponentResources() {
+  if (opponentResources) return opponentResources;
+  const decalMat = new THREE.MeshStandardMaterial({
+    map: makeRoundelTexture(), transparent: true, depthWrite: false,
+    roughness: 0.42, metalness: 0.15,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    envMapIntensity: 0.6,
+  });
+  decalMat.userData.envMapIntensity = 0.6;
+  opponentResources = {
+    paint: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, vertexColors: true, metalness: 0.55, roughness: 0.3,
+      clearcoat: 1.0, clearcoatRoughness: 0.035, side: THREE.DoubleSide,
+    }), 1.25),
+    dark: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, vertexColors: true, metalness: 0.4, roughness: 0.38,
+      clearcoat: 0.85, clearcoatRoughness: 0.07, side: THREE.DoubleSide,
+    }), 0.95),
+    glass: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0x070b10, metalness: 0.85, roughness: 0.06,
+      clearcoat: 1.0, clearcoatRoughness: 0.02, side: THREE.DoubleSide,
+    }), 1.5),
+    lightW: lockEnv(new THREE.MeshStandardMaterial({
+      color: 0xe8f1ff, emissive: 0xd7e8ff, emissiveIntensity: 2.6,
+      roughness: 0.2, metalness: 0.1,
+    }), 0.5),
+    lightR: lockEnv(new THREE.MeshStandardMaterial({
+      color: 0x3c0508, emissive: 0xff1a2a, emissiveIntensity: 3.4,
+      roughness: 0.3, metalness: 0.1,
+    }), 0.5),
+    decal: decalMat,
+    wheelRubber: lockEnv(new THREE.MeshStandardMaterial({
+      color: 0x141619, metalness: 0.0, roughness: 0.94,
+    }), 0.35),
+    wheelRim: lockEnv(new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, vertexColors: true, metalness: 0.85, roughness: 0.28,
+      clearcoat: 0.4, clearcoatRoughness: 0.16, side: THREE.DoubleSide,
+    }), 1.1),
+  };
+  return opponentResources;
+}
+
+// Merges geometry lists into one non-indexed BufferGeometry, optionally baking
+// a flat linear vertex colour per source item so mixed trim materials can share
+// a single draw call.
+function buildColoredGeometry(items, withColor = true) {
+  const positions = [], normals = [], uvs = [], colors = [];
+  for (const it of items) {
+    let g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone();
+    if (it.matrix) g.applyMatrix4(it.matrix);
+    const p = g.getAttribute('position');
+    const n = g.getAttribute('normal');
+    const u = g.getAttribute('uv');
+    const c = withColor ? new THREE.Color(it.color === undefined ? 0xffffff : it.color) : null;
+    for (let i = 0; i < p.count; i++) {
+      positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      if (n) normals.push(n.getX(i), n.getY(i), n.getZ(i)); else normals.push(0, 1, 0);
+      if (u) uvs.push(u.getX(i), u.getY(i)); else uvs.push(0, 0);
+      if (c) colors.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if (withColor) geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function collectColored(buckets, specs) {
+  const items = [];
+  for (const [key, color] of specs) {
+    for (const it of buckets[key] || []) items.push({ geo: it.geo, matrix: it.matrix, color });
+  }
+  return items;
+}
+
+export function buildOpponentCarModel({ paintColor = 0xb0111d } = {}) {
+  const mats = getOpponentResources();
+  const b = buildBodyBuckets();
+
+  const paintGeo = buildColoredGeometry(collectColored(b, [
+    ['paint', paintColor], ['paintDS', paintColor], ['stripe', 0xefe6cf],
+  ]));
+  const darkItems = collectColored(b, [
+    ['dark', 0x0b0d11], ['darkDS', 0x0b0d11], ['carbon', 0x121418], ['chrome', 0xd4d9e2],
+  ]);
+  const halfWs = { front: FRONT_TYRE_W / 2, rear: REAR_TYRE_W / 2 };
+  for (const [z, kind] of [[AXLE_Z, 'front'], [-AXLE_Z, 'rear']]) {
+    const halfW = halfWs[kind];
+    for (const side of [-1, 1]) {
+      const wx = side * (TRACK_X - halfW);
+      darkItems.push({
+        geo: buildCaliperGeo(halfW, side),
+        matrix: new THREE.Matrix4().makeTranslation(wx, WHEEL_RADIUS, z),
+        color: 0xd12022,
+      });
+    }
+  }
+  const darkGeo = buildColoredGeometry(darkItems, true);
+  const glassGeo = buildColoredGeometry(collectColored(b, [['glass', 0xffffff]]), false);
+  const lightWGeo = buildColoredGeometry(collectColored(b, [['lightW', 0xffffff]]), false);
+  const lightRGeo = buildColoredGeometry(collectColored(b, [['lightR', 0xffffff]]), false);
+
+  const group = new THREE.Group();
+  group.name = 'car';
+  const addMesh = (geo, material, name, castShadow = true, receiveShadow = true) => {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = name;
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = receiveShadow;
+    group.add(mesh);
+    return mesh;
+  };
+  addMesh(paintGeo, mats.paint, 'car-opp-paint');
+  addMesh(darkGeo, mats.dark, 'car-opp-dark');
+  addMesh(glassGeo, mats.glass, 'car-opp-glass');
+  addMesh(lightWGeo, mats.lightW, 'car-opp-lightW');
+  addMesh(lightRGeo, mats.lightR, 'car-opp-lightR');
+
+  const decalGeo = buildColoredGeometry([
+    { geo: buildFlankDecal(-0.27, 0.17, 0.38, 0.80, -1, 0.006, 6, 6) },
+    { geo: buildFlankDecal(-0.27, 0.17, 0.38, 0.80, 1, 0.006, 6, 6) },
+  ], false);
+  const decal = addMesh(decalGeo, mats.decal, 'car-opp-roundels', false, false);
+  decal.renderOrder = 2;
+
+  let triangles = 0, meshes = 0;
+  group.traverse((o) => {
+    if (o.isMesh) {
+      meshes++;
+      const g = o.geometry;
+      triangles += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    }
+  });
+
+  return {
+    group,
+    wheels: [],
+    frontPivots: [],
+    stats: { meshes, triangles: Math.round(triangles) },
+  };
+}
+
+let opponentWheelGeometries = null;
+export function getOpponentWheelGeometries() {
+  if (opponentWheelGeometries) return opponentWheelGeometries;
+  const mats = getOpponentResources();
+  const makeKind = (kind, z) => {
+    const { buckets, halfW } = buildWheelTemplate(kind);
+    const rubber = buildColoredGeometry(collectColored(buckets, [['rubber', 0xffffff]]), false);
+    const rimItems = collectColored(buckets, [
+      ['stripe', 0xefe6cf], ['rimDS', 0x6f7783], ['rim', 0xc3cad6],
+      ['caliper', 0xd12022], ['disc', 0x7a818b],
+    ]);
+    const rim = buildColoredGeometry(rimItems, true);
+    return { rubber, rim, halfW, z, trackX: TRACK_X };
+  };
+  opponentWheelGeometries = {
+    front: makeKind('front', AXLE_Z),
+    rear: makeKind('rear', -AXLE_Z),
+    materials: { rubber: mats.wheelRubber, rim: mats.wheelRim },
+  };
+  return opponentWheelGeometries;
 }

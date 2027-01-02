@@ -3,10 +3,10 @@
 // mesh footprint envelope of the original placeholder.
 
 import * as THREE from 'three';
-import { buildCarModel, WHEEL_RADIUS } from './car-model.js';
+import { buildCarModel, buildOpponentCarModel, WHEEL_RADIUS } from './car-model.js';
 
 export function createCar(scene, options = {}) {
-  const model = buildCarModel(options);
+  const model = options.lightweight ? buildOpponentCarModel(options) : buildCarModel(options);
   const carMesh = model.group;
   const wheels = model.wheels;
   const frontPivots = model.frontPivots;

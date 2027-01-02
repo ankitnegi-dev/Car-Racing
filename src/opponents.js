@@ -4,6 +4,7 @@
 
 import { MAX_SPEED, MAX_REVERSE, WALL_MARGIN, TOTAL_LAPS, NUM_CHECKPOINTS, CP_WINDOW } from './config.js';
 import { createCar } from './car.js';
+import { createOpponentWheels } from './opponent-wheels.js';
 import { createPhysics } from './physics.js';
 
 export const PLAYER_GRID_SLOT = 3;
@@ -193,7 +194,7 @@ export function createOpponents({ scene, track }) {
   };
 
   const list = OPPONENT_DEFS.map((def, i) => {
-    const car = createCar(scene, { paintColor: def.color });
+    const car = createCar(scene, { paintColor: def.color, lightweight: true });
     const physics = createPhysics(car.state, track);
     return {
       def,
@@ -228,6 +229,7 @@ export function createOpponents({ scene, track }) {
       contact: false,
     };
   });
+  const wheels = createOpponentWheels(scene, list);
 
   function diffCfg() {
     return data.profiles[difficulty] || data.profiles.medium;
@@ -256,6 +258,7 @@ export function createOpponents({ scene, track }) {
   function setActive(v) {
     active = !!v;
     for (const op of list) op.car.mesh.visible = active;
+    wheels.setVisible(active);
   }
 
   function setBlobShadow(visible) {
@@ -288,6 +291,7 @@ export function createOpponents({ scene, track }) {
       op.contact = false;
       op.car.syncMesh(0);
     }
+    wheels.sync(0);
     contactMemory.clear();
     contactStats.contacts = 0;
     contactStats.lastContact = null;
@@ -590,6 +594,7 @@ export function createOpponents({ scene, track }) {
         op.contact = contactStats.activePairs.some((k) => k === `0-${carIdx}`);
         op.car.syncMesh(dt);
       }
+      wheels.sync(dt);
       return track.nearestTrackInfo(playerState.pos.x, playerState.pos.z);
     }
     for (const op of list) {
@@ -614,6 +619,7 @@ export function createOpponents({ scene, track }) {
     for (const op of list) {
       op.car.syncMesh(dt);
     }
+    wheels.sync(dt);
   }
 
   function debugPlace(i, sample, lateral = 0, yawOffset = 0, speed = 0) {
@@ -638,6 +644,7 @@ export function createOpponents({ scene, track }) {
     const info = track.nearestTrackInfo(pos.x, pos.z);
     op.dist = info.dist;
     op.car.syncMesh(0);
+    wheels.sync(0);
     return {
       id: op.def.id,
       x: op.state.pos.x, z: op.state.pos.z, yaw: op.state.yaw,
